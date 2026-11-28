@@ -201,7 +201,7 @@ class Charakter(models.Model):
 
         return (
             res,
-            " + ".join([v for v in [self.astrale_reaktion_bonus or '', 'Pool Angriffsfertigkeit' if self.no_MA else ''] if v])
+            " + ".join([f'{v}' for v in [self.astrale_reaktion_bonus or '', 'Pool Angriffsfertigkeit' if self.no_MA else ''] if v])
         )
 
     @property
@@ -222,12 +222,6 @@ class Charakter(models.Model):
 
     def __str__(self):
         return "{} ({})".format(self.name, self.eigentümer)
-
-    def max_tier_allowed(self) -> int:
-        new_tiers_at_stufe = [1, 2, 5, 8, 12, 16, 20]
-
-        char_stufe = self.stufe if self.larp else self.ep_stufe_in_progress
-        return len([stufe for stufe in new_tiers_at_stufe if stufe <= char_stufe])
 
     def max_num_zauber(self):
         return self.relattribut_set.get(attribut__titel="MA").aktuell() + 3 if not self.no_MA and not self.no_MA_MG else 0

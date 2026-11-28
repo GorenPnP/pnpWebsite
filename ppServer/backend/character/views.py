@@ -266,7 +266,7 @@ class ShowView(VerifiedAccountMixin, DetailView):
                 ["Manaoverflow", num((attrs["WK"] + MA_raw)*3 + char.manaoverflow_bonus)],
 
                 ["physische Reaktion", num(char.physische_reaktion)],
-                ["physischer Widerstand", f"{' + '.join([v for v in char.physischer_widerstand if v])} HP"],
+                ["physischer Widerstand", f"{' + '.join([f'{v}' for v in char.physischer_widerstand if v])} HP"],
                 ["astrale Reaktion", ' + '.join([f'{v}' for v in char.astrale_reaktion if v])],
                 ["astraler Widerstand", f"{' + '.join([f'{v}' for v in char.astraler_widerstand if v])} HP"],
                 ["Bewegung Laufen", f'{num(char.gfs.base_movement_speed + attrs["SCH"] + char.speed_laufen_bonus)}m'],
