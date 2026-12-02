@@ -191,7 +191,7 @@
 
 
 <!-- TODO display only the owned ones -->
-{% if object.fernkampfwaffe_set or object.munition %}
+{% if model_name == "relmunition" or model_name == "relfernkampfwaffe" %}
 <h2>Kunden kauften auch</h2>
 
 <ul>
@@ -249,7 +249,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Abbrechen"></button>
             </div>
             <div class="modal-body">
-                <form method="post" id="name-form">
+                <form method="post" id="name-form" enctype="multipart/form-data">
                     {% crispy name_form %}
                 </form>
             </div>

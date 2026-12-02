@@ -177,6 +177,7 @@ class RelEffectInLine(RelInlineAdmin):
 
 class RelRamschInLine(RelInlineAdmin):
     model = RelRamsch
+    fields = ["icon", "item", "notizen"]
 
 
 ################## Shop ############################

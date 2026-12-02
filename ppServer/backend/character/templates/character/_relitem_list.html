@@ -12,7 +12,7 @@
     <li>
         <!-- one rel of the item kind -->
         {% if relitem.list|length == 1 %}
-        {% include first_rel.template with obj=first_rel.item rel=first_rel model_verbose_name=first_rel.model_verbose_name detail_url=first_rel.detail_url notizen=first_rel.notizen num_slots=first_rel.num_slots num_used_slots=first_rel.num_used_slots usable_relmunition=relmunition %}
+        {% include first_rel.template with obj=relitem.grouper rel=first_rel model_verbose_name=first_rel.model_verbose_name detail_url=first_rel.detail_url num_slots=first_rel.num_slots num_used_slots=first_rel.num_used_slots usable_relmunition=relmunition %}
         
         <!-- multiple rels of the item kind. Use an accordion -->
         {% else %}
@@ -20,7 +20,7 @@
                 <div class="accordion-item">
                     <h2 class="accordion-header" id="flush-heading-{{ first_rel.model_name }}-{{ first_rel.pk }}">
                         <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#flush-{{ first_rel.model_name }}-{{ first_rel.pk }}" aria-expanded="false" aria-controls="flush-{{ first_rel.model_name }}-{{ first_rel.pk }}">
-                            {% include first_rel.template with obj=relitem.grouper model_verbose_name=first_rel.model_verbose_name detail_count=relitem.list|length %}
+                            {% include first_rel.template with obj=relitem.grouper rel=first_rel model_verbose_name=first_rel.model_verbose_name detail_count=relitem.list|length %}
                         </button>
                     </h2>
                     <div id="flush-{{ first_rel.model_name }}-{{ first_rel.pk }}" class="accordion-collapse collapse" aria-labelledby="flush-heading-{{ first_rel.model_name }}-{{ first_rel.pk }}" data-bs-parent="#accordion-{{ first_rel.model_name }}-{{ first_rel.pk }}">

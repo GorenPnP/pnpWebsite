@@ -2,7 +2,7 @@ import json
 
 from django import forms
 
-from crispy_forms.bootstrap import AppendedText, Tab, TabHolder, Container, InlineField
+from crispy_forms.bootstrap import AppendedText, Tab, TabHolder, Container, InlineField, FieldWithButtons
 from crispy_forms.layout import Layout, Submit, HTML, Fieldset, ButtonHolder, LayoutObject, TEMPLATE_PACK, Div, Field
 from django.db import transaction
 from django.forms.widgets import HiddenInput
@@ -279,21 +279,27 @@ class CreateTagForm(forms.ModelForm):
 class CreateRamschForm(forms.ModelForm):
     class Meta:
         model = RelRamsch
-        fields = ["char", "item", "notizen"]
+        fields = ["char", "icon", "item", "notizen"]
+
+    amount = forms.IntegerField(initial=1, min_value=1, label="Anzahl", required=True)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["char"].widget = forms.HiddenInput()
 
     def get_layout(self):
+        self.fields["item"].label = "Item-Name"
         return Layout(
             "char",
             Container(
                 "neues Item mitnehmen", # name of container, not a field
-                InlineField("item", wrapper_class="col-sm"),
-                InlineField("notizen", wrapper_class="col-sm-6"),
-                ButtonHolder(
+                Field("icon", wrapper_class="col-6 col-xl"),
+                Field("item", wrapper_class="col-6 col-xl"),
+                Field("notizen", wrapper_class="col-12 col-xl-6"),
+                FieldWithButtons(
+                    Field("amount", wrapper_class="col-12 col-xl-1"),
                     Submit('Save', 'ins Inventar', css_class='btn btn-primary'),
+
                     css_class="col-sm-auto"
                 ),
 
@@ -554,4 +560,4 @@ def get_RelShopNotizenForm(m: type[RelShop]):
 class RelRamschNameForm(forms.ModelForm):
     class Meta:
         model = RelRamsch
-        fields = ["item"]
+        fields = ["icon", "item"]

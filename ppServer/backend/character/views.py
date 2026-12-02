@@ -6,7 +6,7 @@ from django.contrib import messages
 from django.contrib.admin.models import ContentType, LogEntry, CHANGE
 from django.core.exceptions import FieldDoesNotExist
 from django.db import transaction
-from django.db.models import Q, ManyToManyField, ManyToManyRel, ManyToOneRel, Value, F, CharField, OuterRef, Case, When, Count
+from django.db.models import Q, ManyToManyField, ManyToManyRel, ManyToOneRel, OneToOneRel, Value, F, CharField, OuterRef, Case, When, Count
 from django.db.models.functions import Concat, Coalesce
 from django.db.utils import IntegrityError
 from django.forms.models import BaseInlineFormSet, inlineformset_factory
@@ -126,6 +126,7 @@ class ShowView(VerifiedAccountMixin, DetailView):
                 num_used_slots = Coalesce(CountSubquery(apps.get_model("character", f"upgradeslot{model_name}").objects.filter(relitem=OuterRef("pk"))), 0),
             )
         if model != RelRamsch: qs = qs.select_related("item")
+        else: qs = qs.annotate(is_ramsch = Value(True))
         if model == RelFernkampfwaffe: qs = qs.prefetch_related("item__munition")
         return qs.order_by("item", "-notizen")
 
@@ -700,7 +701,7 @@ def add_ramsch(request, pk):
 
     # validate incoming data
     try:
-        form = CreateRamschForm(request.POST)
+        form = CreateRamschForm(request.POST, request.FILES)
         form.full_clean()
         if not form.is_valid(): raise ValueError("form is not valid")
         if form.cleaned_data["char"].pk != pk: raise ValueError("pk on form is different")
@@ -709,18 +710,21 @@ def add_ramsch(request, pk):
         return redirect(reverse("character:show", args=[pk]))
 
     # create entry
-    relramsch_item = form.save()
+    fields = ["char", "icon", "item", "notizen"]
+    RelRamsch.objects.bulk_create(
+        [RelRamsch(**{field: form.cleaned_data[field] for field in fields}) for _ in range(form.cleaned_data["amount"])]
+    )
 
     # log creation
     Log.objects.create(
         spieler=request.spieler,
-        char=relramsch_item.char,
+        char=form.cleaned_data["char"],
         art="q", # Inventar-Item angelegt
         kosten="",
-        notizen=f"{relramsch_item.item}",
+        notizen=f"{form.cleaned_data["amount"]}x {form.cleaned_data["item"]}",
     )
 
-    messages.success(request, f"{relramsch_item.item} angelegt")
+    messages.success(request, f"{form.cleaned_data["amount"]}x {form.cleaned_data["item"]} angelegt")
     return redirect(reverse("character:show", args=[pk]))
 
 
@@ -1214,8 +1218,8 @@ class RelItemUpgradeDetailView(VerifiedAccountMixin, DetailView):
     def get_table_fields(self):
         if self.queryset.model == RelRamsch: return []
 
-        excluded_types = [ManyToManyRel, ManyToOneRel, ManyToManyField]
-        excluded_fields = ["pk", "id", "ab_stufe", "icon", "name", "beschreibung", "frei_editierbar", "verfügbarkeit", "firma", "price", "has_implementation"]
+        excluded_types = [ManyToManyRel, ManyToOneRel, ManyToManyField, OneToOneRel]
+        excluded_fields = ["pk", "id", "ab_stufe", "icon", "name", "beschreibung", "frei_editierbar", "verfügbarkeit", "firma", "price", "has_implementation", "minecraft_mod_id"]
 
         field_list = []
         for field in self.item._meta.get_fields():
@@ -1232,14 +1236,15 @@ class RelItemUpgradeDetailView(VerifiedAccountMixin, DetailView):
             table_fields=self.get_table_fields(),
             csrf_token=get_token(self.request),
             shop_url = reverse('shop:detail', args=[self.item._meta.model, self.item.pk]) if self.queryset.model != RelRamsch else '',
-            sell_price = f"{int(self.item.curr_price * 0.4+.5):n}" if self.queryset.model != RelRamsch else None,
+            sell_price = f"{int(self.item.curr_price * 0.4+.5):n}" if self.queryset.model != RelRamsch and self.item.curr_price is not None else None,
             rm_item_url = reverse('character:remove_item', args=[self.object._meta.model, self.object.pk]),
 
             topic = self.object.item.name if self.queryset.model != RelRamsch else self.object.item,
+            model_name = self.queryset.model._meta.model_name,
             app_index = self.object.char.name,
             app_index_url = reverse("character:show", args=[self.object.char.pk]),
         )
-        context["object"] = self.item if self.queryset.model != RelRamsch else {"name": self.object.item}
+        context["object"] = self.item if self.queryset.model != RelRamsch else {"name": self.object.item, "icon": self.object.icon}
         context["rel"] = self.object
 
         if ("name_form" not in context or not context["name_form"]) and self.queryset.model == RelRamsch:
@@ -1303,7 +1308,7 @@ class RelItemUpgradeDetailView(VerifiedAccountMixin, DetailView):
         # item name for RelRamsch
         name_form = None
         if self.queryset.model == RelRamsch:
-            name_form = RelRamschNameForm(data=self.request.POST, instance=self.object, prefix="name")
+            name_form = RelRamschNameForm(data=self.request.POST, files=self.request.FILES, instance=self.object, prefix="name")
             name_form.full_clean()
 
             if name_form.is_valid():

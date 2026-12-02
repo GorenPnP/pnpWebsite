@@ -291,11 +291,13 @@
             <h2>Inventar & Ramsch</h2>
             {% include 'character/_relitem_list.html' with relitems=inventory %}
 
-            <h3 class="fs-5 mb-2 mt-5"><label for="ramsch-form">neues Item mitnehmen</label></h3>
-            <form action="{% url 'character:add_ramsch' object.id %}" method="post" id="ramsch-form">
-                {% crispy ramsch_form %}
-            </form>
-            <small class="d-block">oder <a href="{% url 'shop:index' %}" class="text-white">zum Shop</a></small>
+            <div class="border p-3 rounded mt-5">
+                <h3 class="fs-5 mb-2"><label for="ramsch-form">neues Item mitnehmen</label></h3>
+                <form action="{% url 'character:add_ramsch' object.id %}" method="post" id="ramsch-form" enctype="multipart/form-data">
+                    {% crispy ramsch_form %}
+                </form>
+                <small class="d-block">oder <a href="{% url 'shop:index' %}" class="text-white">zum Shop</a></small>
+            </div>
                 
             {% if inventory__random_items %}
             <div style="background: rgba(255, 255, 255, .15)" class="p-2 mt-5">

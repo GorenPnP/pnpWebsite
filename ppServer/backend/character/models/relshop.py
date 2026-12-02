@@ -280,12 +280,18 @@ class RelRitual_RuneAvailable(RelShopAvailable):
 
 
 # Addition
+def upload_and_rename_to_id(instance, filename):
+    file_extension = filename.split('.')[::-1][0]
+    filename_name = f"{instance.char.pk}-{getattr(instance, "pk", instance.item)}"
+
+    return f"character/relramsch/{filename_name}.{file_extension}"
 
 class RelRamsch(RelShop):
     class Meta:
         verbose_name = "Ramsch"
         verbose_name_plural = "Ramsch"
 
+    icon = ResizedImageField(size=[1024, 1024], upload_to=upload_and_rename_to_id, null=True, blank=True)
     item = models.CharField(max_length=128, blank=False)
 
 

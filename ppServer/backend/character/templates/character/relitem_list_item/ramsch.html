@@ -1,0 +1,7 @@
+{% extends 'character/relitem_list_item/default.html' %}
+
+{% load static %}
+
+{% block img %}
+<img class="icon" src="{% if rel.icon %}{{ rel.icon.url }}{% else %}{% static 'res/img/goren_logo.png' %}{% endif %}" loading='lazy'>
+{% endblock %}
