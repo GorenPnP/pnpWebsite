@@ -163,7 +163,7 @@ class GfsFormView(VerifiedAccountMixin, TemplateView):
 
             # Zauber
             RelZauber.objects.bulk_create([
-                RelZauber(char=char, item=gfs_zauber.item, tier=gfs_zauber.tier)
+                RelZauber(char=char, item=gfs_zauber.item)
                 for gfs_zauber in GfsZauber.objects.filter(gfs=char.gfs)
             ])
 

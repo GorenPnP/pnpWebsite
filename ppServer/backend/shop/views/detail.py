@@ -61,7 +61,7 @@ class DetailView(VerifiedAccountMixin, HeaderMixin, DetailView):
 
     def get_table_fields(self):
         excluded_types = [ManyToManyRel, ManyToOneRel, ManyToManyField]
-        excluded_fields = ["pk", "id", "ab_stufe", "icon", "name", "beschreibung", "frei_editierbar", "stufenabhängig", "verfügbarkeit", "firma", "price", "has_implementation"]
+        excluded_fields = ["pk", "id", "ab_stufe", "icon", "name", "beschreibung", "frei_editierbar", "verfügbarkeit", "firma", "price", "has_implementation"]
 
         field_list = []
         for field in self.model._meta.get_fields():
@@ -118,14 +118,10 @@ class DetailView(VerifiedAccountMixin, HeaderMixin, DetailView):
         
         # how about verfügbarkeit?
         char = form.cleaned_data["char"]
-        stufe = form.cleaned_data.get("stufe", 1)
         if not char.in_erstellung and not self.request.spieler.user.has_perm(CustomPermission.SPIELLEITUNG.value):
-            
-            verf = self.object.verfügbarkeit - (stufe - 1) * 10
-            rand = random.randint(1, 100)
 
             # not available, try tomorrow
-            if  rand > verf:
+            if  random.randint(1, 100) > self.object.verfügbarkeit:
                 # add mark for today's unsuccessful try
                 AvailableModel.objects.create(char=char, item=self.object)
                 return False
@@ -164,7 +160,6 @@ class DetailView(VerifiedAccountMixin, HeaderMixin, DetailView):
         # prepare relevant fields
         char = form.cleaned_data["char"]
         amount = form.cleaned_data["amount"]
-        stufe = form.cleaned_data.get("stufe")
 
 
         # check #zauber von char
@@ -176,17 +171,17 @@ class DetailView(VerifiedAccountMixin, HeaderMixin, DetailView):
 
 
         # pay
-        cost = form.cleaned_data["amount"] * form.cleaned_data.get("price", self.object.curr_price or 0) * form.cleaned_data.get("stufe", 1)
-        reason = f"kaufe {amount}x {self.object.name}{' Stufe {}'.format(stufe) if self.object.stufenabhängig else ''}"
+        cost = form.cleaned_data["amount"] * form.cleaned_data.get("price", self.object.curr_price or 0)
+        reason = f"kaufe {amount}x {self.object.name}"
         self.do_money_transaction(char, self.object, cost, reason)
 
         # add item to char
         RelShopModel = apps.get_model("character", f"rel{self.model._meta.model_name}")
-        RelShopModel.objects.bulk_create([RelShopModel(char=char, item=self.object, stufe=stufe) for _ in range(amount)])
+        RelShopModel.objects.bulk_create([RelShopModel(char=char, item=self.object) for _ in range(amount)])
 
         # log
         logShop(self.request.spieler, char, {
-            "num": amount, "item": self.object, "preis_ges": cost, "stufe": stufe,
+            "num": amount, "item": self.object, "preis_ges": cost,
             "firma_titel": self.object.firma.name if not self.request.spieler.user.has_perm(CustomPermission.SPIELLEITUNG.value) else "außer der Reihe"
         })
 

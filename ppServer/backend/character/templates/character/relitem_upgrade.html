@@ -110,7 +110,7 @@
 
     <div class="base-info-container">
         <!-- item name (with edit & save of RelRamsch in modal) -->
-        <h1>{{ object.name }}{% if rel.stufe %} Stufe {{ rel.stufe }}{% endif %}{% if name_form %}<button type="button" class="ms-2 btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#name-modal">✎</button>{% endif %}</h1>
+        <h1>{{ object.name }}{% if name_form %}<button type="button" class="ms-2 btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#name-modal">✎</button>{% endif %}</h1>
         {% if object.firma %}<a class="fs-6 fw-lighter text-muted" href="{% url 'shop:all' %}{% update_querystring firma=object.firma.pk %}">Marke: {{ object.firma.name }}</a>{% endif %}
         
         <p>

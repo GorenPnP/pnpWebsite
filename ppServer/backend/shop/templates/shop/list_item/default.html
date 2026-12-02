@@ -28,13 +28,13 @@
         {% endblock %}
         <div class="info-row info-row--price">
         {% if not obj.frei_editierbar %}
-            <b class="price">{{ obj.curr_price|default_if_none:'nicht kaufbar mit ' }} Dr.{% if obj.stufenabhängig %} * Stufe{% endif %}</b>
+            <b class="price">{{ obj.curr_price|default_if_none:'nicht kaufbar mit ' }} Dr.</b>
             {% if obj.price is not None and obj.discount > 0 %}
                 <span class="base-price">{{ obj.price }} Dr.</span>
                 <span class="discount{% if obj.special_offer %} discount--special{% endif %}">Spare {{ obj.discount }}%</span>
             {% endif %}
         {% else %}
-            <b class="price">nicht kaufbar{% if obj.stufenabhängig %} , hat Stufen{% endif %}</b>
+            <b class="price">nicht kaufbar</b>
         {% endif %}
         </div>
         <div class="info-row"><a class="btn btn-sm btn-outline-light" href="{% if obj.detail_url %}{{ obj.detail_url }}{% else %}{{ obj|get_detail_url }}{% endif %}">Optionen anzeigen</a></div>

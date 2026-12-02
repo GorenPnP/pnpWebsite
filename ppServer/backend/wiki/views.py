@@ -243,7 +243,7 @@ def stufenplan(request, gfs_id):
         start_fertigkeit = ConcatSubquery(GfsFertigkeit.objects.filter(gfs=OuterRef("pk"), fp__gt=0).annotate(text=Concat("fertigkeit__titel", Value(" +"), "fp", output_field=CharField())).values("text"), separator=", "),
         start_vorteil = ConcatSubquery(GfsVorteil.objects.filter(gfs=OuterRef("pk")).annotate(text=Concat("teil__titel", Value(" "), "notizen", output_field=CharField())).values("text"), separator=", "),
         start_nachteil = ConcatSubquery(GfsNachteil.objects.filter(gfs=OuterRef("pk")).annotate(text=Concat("teil__titel", Value(" "), "notizen", output_field=CharField())).values("text"), separator=", "),
-        start_zauber = ConcatSubquery(GfsZauber.objects.filter(gfs=OuterRef("pk")).annotate(text=Concat("item__name", Value(" (Tier "), "tier", Value(")"), output_field=CharField())).values("text"), separator=", "),
+        start_zauber = ConcatSubquery(GfsZauber.objects.filter(gfs=OuterRef("pk")).values("item__name"), separator=", "),
     )
     gfs = get_object_or_404(gfs_qs, id=gfs_id)
 

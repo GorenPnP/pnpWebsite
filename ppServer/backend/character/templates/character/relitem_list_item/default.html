@@ -9,7 +9,7 @@
     <!-- information  -->
      <div class="information">
         <div class="info-row">
-            <a class="titel" href="{{ detail_url }}">{{ obj.name|default:obj }}{% if rel.stufe %} Stufe {{ rel.stufe }}{% endif %}</a>
+            <a class="titel" href="{{ detail_url }}">{{ obj.name|default:obj }}</a>
             {% if num_slots %}<span class="d-flex gap-1">
                         
                 {% with ''|center:num_slots as range %}

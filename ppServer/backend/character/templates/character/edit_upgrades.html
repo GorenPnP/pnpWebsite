@@ -47,7 +47,7 @@
             <ul>
                 {% for formset in d.upgradeSlotFormSets %}
                 <li>
-                    <p class="h4">{{ d.item.name }}{% if formset.instance.stufe %} Stufe {{ formset.instance.stufe }}{% endif %}
+                    <p class="h4">{{ d.item.name }}</p>
                     {% if formset.instance.notizen %}<p style="max-width: 60ch;">{{ formset.instance.notizen }}</p>{% endif %}
 
                     <fieldset>

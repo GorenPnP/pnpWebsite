@@ -32,7 +32,7 @@ NachteilFormSet = FormSet(Charakter, RelNachteil, "nachteil", ["teil", "attribut
 TalentFormSet = FormSet(Charakter, RelTalent, "talent", ["talent"])
 
 # Shop
-shop_fields = ["item", "stufe", "notizen"]
+shop_fields = ["item", "notizen"]
 ShopItemFormSet = FormSet(Charakter, RelItem, "item", shop_fields)
 ShopNahkampfwaffeFormSet = FormSet(Charakter, RelNahkampfwaffe, "nahkampfwaffe", shop_fields)
 ShopMunitionFormSet = FormSet(Charakter, RelMunition, "munition", shop_fields)
@@ -43,7 +43,7 @@ ShopRüstungFormSet = FormSet(Charakter, RelRüstung, "rüstung", shop_fields)
 ShopTechnikFormSet = FormSet(Charakter, RelTechnik, "technik", [*shop_fields, "selbst_eingebaut"])
 ShopFahrzeugFormSet = FormSet(Charakter, RelFahrzeug, "fahrzeug", shop_fields)
 ShopEinbauteFormSet = FormSet(Charakter, RelEinbaute, "einbaute", shop_fields)
-ShopZauberFormSet = FormSet(Charakter, RelZauber, "zauber", [*shop_fields, "tier"])
+ShopZauberFormSet = FormSet(Charakter, RelZauber, "zauber", shop_fields)
 ShopBegleiterFormSet = FormSet(Charakter, RelBegleiter, "begleiter", shop_fields)
 ShopEngelsroboterFormSet = FormSet(Charakter, RelEngelsroboter, "engelsroboter", shop_fields)
 

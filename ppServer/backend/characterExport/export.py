@@ -545,7 +545,6 @@ class CharakterExporter:
         for r in self.char.relzauber_set.prefetch_related("item").all():
             ROW += 1
             werte_ws.write_row(f"A{ROW}", [r.item.name], format_border_left)
-            werte_ws.write_row(f"B{ROW}", [r.tier])
             werte_ws.write(f"H{ROW}", None, format_border_right)
         
         end_zauberrow = ROW
@@ -554,7 +553,7 @@ class CharakterExporter:
             ROW += 1
             werte_ws.write(f"D{ROW}", "")
             werte_ws.merge_range(f"E{ROW}:G{ROW}", r.item.name)
-            werte_ws.write(f"H{ROW}", f"Stufe {r.stufe}", format_border_right)
+            werte_ws.write(f"H{ROW}", None, format_border_right)
         # Talente
         ROW = max(end_zauberrow, ROW) + 1
         werte_ws.merge_range(f"A{ROW}:H{ROW}", "Talente", format_ramsch_titel)

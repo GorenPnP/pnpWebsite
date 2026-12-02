@@ -9,7 +9,7 @@ def render_number(num: int) -> str:
 
 def logShop(spieler, char, item):
     """Gekaufte Items"""
-    """item = {"num": int,  "preis_ges": , "stufe": Optional<int>, "item": Shop", "firma_titel": }"""
+    """item = {"num": int,  "preis_ges": , "item": Shop", "firma_titel": }"""
 
     item_repr = item['item'].__str__()
 
@@ -19,11 +19,7 @@ def logShop(spieler, char, item):
     if item["preis_ges"] < 0:
         raise ValueError(f"Item {item_repr}: der bezahlte Preis ist negativ")
 
-    notizen = f"{item['num']}x {item_repr}"
-    if item["item"].stufenabhängig:
-        notizen += f" (Stufe {item['stufe']})"
-    notizen += f" von der Firma {item['firma_titel']} gekauft."
-
+    notizen = f"{item['num']}x {item_repr}  von der Firma {item['firma_titel']} gekauft."
     kosten = f"{item['preis_ges']} Drachmen"
 
     Log.objects.create(art="s", spieler=spieler, char=char, notizen=notizen, kosten=kosten)

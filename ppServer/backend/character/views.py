@@ -127,7 +127,7 @@ class ShowView(VerifiedAccountMixin, DetailView):
             )
         if model != RelRamsch: qs = qs.select_related("item")
         if model == RelFernkampfwaffe: qs = qs.prefetch_related("item__munition")
-        return qs.order_by("item", "-stufe", "-notizen")
+        return qs.order_by("item", "-notizen")
 
     def get(self, request, *args, **kwargs):
         if not self.request.user.has_perm(CustomPermission.SPIELLEITUNG.value) and not Charakter.objects.filter(pk=kwargs["pk"], eigentümer=self.request.spieler).exists():
@@ -834,12 +834,11 @@ def _decrease_anz_relshop(request, Model: type[RelShop], rel_item_pk: int):
     char = rel_shop.char
     item_name = rel_shop.item.name if Model != RelRamsch else rel_shop.item
     item = rel_shop.item._meta.model.objects.annotate_price().get(pk=rel_shop.item.pk) if Model != RelRamsch else rel_shop.item
-    stufe = rel_shop.stufe or 1 if Model != RelRamsch else 1
 
     # remove item
     rel_shop.delete()
 
-    return {"success": True, "stufe": stufe, "char": char, "item_name": item_name, "item": item}
+    return {"success": True, "char": char, "item_name": item_name, "item": item}
 
 
 @require_POST
@@ -852,7 +851,7 @@ def remove_relshop(request, rel_model: type[RelShop], pk: int):
         # get sell price
         price = 0
         if rel_model != RelRamsch:
-            curr_price = (res["item"].curr_price or 0) * (res["stufe"] or 1)
+            curr_price = res["item"].curr_price or 0
 
             # 40% of cheapest price
             price = int((curr_price * .4) + .5)
@@ -1216,7 +1215,7 @@ class RelItemUpgradeDetailView(VerifiedAccountMixin, DetailView):
         if self.queryset.model == RelRamsch: return []
 
         excluded_types = [ManyToManyRel, ManyToOneRel, ManyToManyField]
-        excluded_fields = ["pk", "id", "ab_stufe", "icon", "name", "beschreibung", "frei_editierbar", "stufenabhängig", "verfügbarkeit", "firma", "price", "has_implementation"]
+        excluded_fields = ["pk", "id", "ab_stufe", "icon", "name", "beschreibung", "frei_editierbar", "verfügbarkeit", "firma", "price", "has_implementation"]
 
         field_list = []
         for field in self.item._meta.get_fields():
@@ -1233,7 +1232,7 @@ class RelItemUpgradeDetailView(VerifiedAccountMixin, DetailView):
             table_fields=self.get_table_fields(),
             csrf_token=get_token(self.request),
             shop_url = reverse('shop:detail', args=[self.item._meta.model, self.item.pk]) if self.queryset.model != RelRamsch else '',
-            sell_price = f"{int(self.item.curr_price * (self.object.stufe or 1) * 0.4+.5):n}" if self.queryset.model != RelRamsch else None,
+            sell_price = f"{int(self.item.curr_price * 0.4+.5):n}" if self.queryset.model != RelRamsch else None,
             rm_item_url = reverse('character:remove_item', args=[self.object._meta.model, self.object.pk]),
 
             topic = self.object.item.name if self.queryset.model != RelRamsch else self.object.item,

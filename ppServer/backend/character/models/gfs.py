@@ -190,8 +190,6 @@ class GfsZauber(models.Model):
     item = models.ForeignKey('shop.Zauber', on_delete=models.CASCADE)
     gfs = models.ForeignKey(Gfs, on_delete=models.CASCADE)
 
-    tier = models.PositiveSmallIntegerField(default=0, validators=[MaxValueValidator(7)])
-
 
 class GfsStufenplanBase(models.Model):
     class Meta:

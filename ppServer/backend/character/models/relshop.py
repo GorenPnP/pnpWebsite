@@ -15,7 +15,6 @@ class RelShop(models.Model):
         ordering = ['char', 'item']
 
     char = models.ForeignKey("character.Charakter", on_delete=models.CASCADE)
-    stufe = models.PositiveIntegerField(default=None, null=True, blank=True)
     notizen = models.CharField(max_length=50, blank=True, default='')
 
     def __str__(self):
@@ -101,10 +100,6 @@ class RelZauber(RelShop):
         verbose_name_plural = "Zauber"
 
     item = models.ForeignKey(Zauber, on_delete=models.CASCADE)
-    tier = models.PositiveSmallIntegerField(default=0, validators=[MaxValueValidator(7)])
-
-    def __str__(self):
-        return "{}".format(self.item)
 
 
 class RelAlchemie(RelShop):

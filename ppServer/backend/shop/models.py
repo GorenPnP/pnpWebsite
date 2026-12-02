@@ -238,7 +238,6 @@ class BaseShop(models.Model):
     ab_stufe = models.IntegerField(default=0, validators=[MinValueValidator(0)], blank=True)
 
     frei_editierbar = models.BooleanField(default=True)
-    stufenabhängig = models.BooleanField(default=False)
     has_implementation = models.BooleanField(default=False, verbose_name="ist implementiert")
 
     firma = models.ForeignKey(Firma, on_delete=models.CASCADE, null=True, blank=True)
