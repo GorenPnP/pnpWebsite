@@ -68,7 +68,7 @@ def sp_transaction(request):
         # check whether it's valid:
         if form.is_valid():
             
-            if form.cleaned_data["sender"].money < form.cleaned_data["amount"]:
+            if form.cleaned_data["sender"] and form.cleaned_data["sender"].money < form.cleaned_data["amount"]:
                 errors.append("Der Sender hat nur {} Dr., nicht {} Dr.".format(
                     form.cleaned_data["sender"].money,
                     form.cleaned_data["amount"]
