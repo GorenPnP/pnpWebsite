@@ -588,11 +588,11 @@ class Begleiter(BaseShop):
 
         ordering = ['name']
 
-    hp = models.CharField(max_length=64, default='')
-    physische_reaktion = models.CharField(max_length=64, default='')
-    astrale_reaktion = models.CharField(max_length=64, default='')
-    astraler_widerstand = models.CharField(max_length=64, default='')
-    physischer_widerstand = models.CharField(max_length=64, default='')
+    hp = models.CharField(max_length=64, default='', blank=True)
+    physische_reaktion = models.CharField(max_length=64, default='', blank=True)
+    astrale_reaktion = models.CharField(max_length=64, default='', blank=True)
+    astraler_widerstand = models.CharField(max_length=64, default='', blank=True)
+    physischer_widerstand = models.CharField(max_length=64, default='', blank=True)
 
     slots = models.ManyToManyField(SlotBegleiter)
     possible_upgrades = models.ManyToManyField(Upgrade)
