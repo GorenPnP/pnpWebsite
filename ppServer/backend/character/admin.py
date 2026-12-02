@@ -221,8 +221,8 @@ class KlasseAbilityAdmin(admin.ModelAdmin):
 
     @admin.display(ordering="klassestufenplan__stufe")
     def used(self, obj):
-        base = ', '.join([f'{kl} Basis' for kl in obj.klasse_set.values_list('titel', flat=True)])
-        later = ', '.join([f'{kl} {st}' for kl, st in obj.klassestufenplan_set.select_related("klasse").values_list("klasse__titel", "stufe")])
+        base = ', '.join([f'{kl.titel} Basis' for kl in obj.klasse_set.all()])
+        later = ', '.join([f'{sp.klasse.titel} {sp.stufe}' for sp in obj.klassestufenplan_set.all()])
         return ', '.join([base, later]) if base and later else base + later
 
 
