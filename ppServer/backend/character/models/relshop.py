@@ -433,7 +433,7 @@ class RelUpgrade(models.Model):
                 raise ValidationError("Upgrade benötigt höhere Stufe")
 
             # unlockable upgrade needs to be unlocked first
-            if own_upgrade.upgrade.achievement_unlock and not self.unlocked_upgrades.filter(pk=own_upgrade.upgrade).exists():
+            if own_upgrade.upgrade.achievement_unlock and not self.unlocked_upgrades.filter(pk=own_upgrade.upgrade.pk).exists():
                 raise ValidationError("Upgrade muss erst freigeschaltet sein")
 
             # prerequisite of Upgrade is met

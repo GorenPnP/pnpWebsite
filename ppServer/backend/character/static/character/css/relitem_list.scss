@@ -23,7 +23,7 @@
     height: var(--hexagon-height);
     width: calc(var(--hexagon-height) * cos(30deg));
     clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
-    color: var(--bs-list-group-bg, var(--bs-text-color), #000000);
+    color: var(--bs-list-group-bg, var(--bs-text-color, #000000));
     background-color: var(--bs-list-group-color, var(--bs-body-color));
     opacity: .5;
 

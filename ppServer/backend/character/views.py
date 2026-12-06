@@ -40,6 +40,7 @@ from .models.char import Charakter, Tag as CharTag, CurrentStory
 from .models.rel import *
 from .models.relshop import RelRamsch, RelShop
 from .permissions import *
+from .utils import validate_RelModel
 
 locale.setlocale(locale.LC_NUMERIC, "de_DE.utf8")
 
@@ -607,7 +608,7 @@ class HistoryView(VerifiedAccountMixin, tables.SingleTableMixin, TemplateView):
 
     def get_table_data(self):
         char = get_object_or_404(Charakter, pk=self.kwargs["pk"])
-        return Log.objects.prefetch_related("spieler").filter(char=char, art__in=("s", "u", "i", "j", "l", "q", "w"))
+        return Log.objects.prefetch_related("spieler").filter(char=char, art__in=("s", "u", "i", "j", "l", "q", "w", "U", "S"))
 
 
     def get_context_data(self, **kwargs: Any) -> Dict[str, Any]:
@@ -818,77 +819,67 @@ def remove_sp(request, pk):
     return redirect(reverse("character:show", args=[pk]))
 
 
-def _decrease_anz_relshop(request, Model: type[RelShop], rel_item_pk: int):
-    
-    # get rel
-    qs = Model.objects.select_related("char__eigentümer", "char__card").filter(pk=rel_item_pk)
-    if Model != RelRamsch: qs = qs.prefetch_related("item")
-    rel_shop = qs.first()
-
-    # assert item existance
-    if not rel_shop:
-        messages.error(request, "Item konnte nicht im Inventar gefunden werden.")
-        return {"success": False, "redirect": redirect("character:index")}
-
-    # assert user requesting to use an item
-    if not request.user.has_perm(CustomPermission.SPIELLEITUNG.value) and rel_shop.char.eigentümer != request.spieler:
-        messages.error(request, "Es ist nicht dein Charakter, von dem du Items benutzen willst.")
-        return {"success": False, "redirect": redirect("character:index")}
-
-    char = rel_shop.char
-    item_name = rel_shop.item.name if Model != RelRamsch else rel_shop.item
-    item = rel_shop.item._meta.model.objects.annotate_price().get(pk=rel_shop.item.pk) if Model != RelRamsch else rel_shop.item
-
-    # remove item
-    rel_shop.delete()
-
-    return {"success": True, "char": char, "item_name": item_name, "item": item}
-
-
 @require_POST
 @verified_account
 def remove_relshop(request, rel_model: type[RelShop], pk: int):
-    res = _decrease_anz_relshop(request, rel_model, pk)
-    if not res["success"]: return res["redirect"]
+
+    validation_res = validate_RelModel(request, rel_model, pk)
+    if validation_res["error"]:
+        messages.error(request, validation_res["error"])
+        return redirect("character:index")
+
+    rel_shop = validation_res["rel"]
+    # don't allow if it still has upgrades in slots
+    if rel_shop.item._meta.model in shopmodel_upgrade_list and rel_shop.upgradeslot_set.exists():
+        messages.error(request, f"Da hängen noch Upgrades dran! Wenn du fortfahren willst, nehme vorher alle Upgrades aus den Slots.")
+        return redirect(reverse("character:relitem_upgrade_detail", args=[rel_model, pk]))
+
+
+    char = rel_shop.char
+    item_name = rel_shop.item.name if rel_model != RelRamsch else rel_shop.item
+    item = rel_shop.item._meta.model.objects.annotate_price().get(pk=rel_shop.item.pk) if rel_model != RelRamsch else rel_shop.item
+
+    # remove item
+    rel_shop.delete()
 
     if "sell" in request.POST:
         # get sell price
         price = 0
         if rel_model != RelRamsch:
-            curr_price = res["item"].curr_price or 0
+            curr_price = item.curr_price or 0
 
             # 40% of cheapest price
             price = int((curr_price * .4) + .5)
 
         # receive money
-        card = res["char"].card
+        card = char.card
         card.money += price
         card.save(update_fields=["money"])
 
-        Transaction.objects.create(receiver=card, amount=price, reason=f"verkaufe 1x {res['item_name']}")
+        Transaction.objects.create(receiver=card, amount=price, reason=f"verkaufe 1x {item_name}")
 
         # log transaction
         Log.objects.create(
             spieler=request.spieler,
-            char=res["char"],
+            char=char,
             art="w", # Inventar-Item verbraucht
             kosten=f"Erlös: {price:n} Drachmen",
-            notizen=f"1x {res['item_name']}",
+            notizen=f"1x {item_name}",
         )
-        messages.success(request, f'Du hast "{res["item_name"]}" für {price:n} Dr. verkauft')
+        messages.success(request, f'Du hast "{item_name}" für {price:n} Dr. verkauft')
 
     if "use" in request.POST:
         # log usage
         Log.objects.create(
             spieler=request.spieler,
-            char=res["char"],
+            char=char,
             art="j", # Inventar-Item verbraucht
             kosten="",
-            notizen=f"1x {res['item_name']}",
+            notizen=f"1x {item_name}",
         )
-        messages.success(request, f'Du hast "{res["item_name"]}" verbraucht')
+        messages.success(request, f'Du hast "{item_name}" verbraucht')
 
-    return redirect(reverse("character:show", args=[res["char"].pk]))
+    return redirect(reverse("character:show", args=[char.pk]))
 
 
 @require_POST
@@ -1190,7 +1181,7 @@ class RelItemUpgradeDetailView(VerifiedAccountMixin, DetailView):
 
     def setup(self, request, *args, **kwargs):
         res = super().setup(request, *args, **kwargs)
-        self.queryset = self.kwargs["shop_model"].objects.select_related("char")
+        self.queryset = self.kwargs["shop_model"].objects.select_related("char__card")
         if self.kwargs["shop_model"] != RelRamsch:
             self.queryset = self.queryset.select_related("item__firma")
 
@@ -1260,21 +1251,34 @@ class RelItemUpgradeDetailView(VerifiedAccountMixin, DetailView):
             UpgradeSlot = apps.get_model("character", f"upgradeslot{Shop_modelname}")
             relUpgrade, _ = apps.get_model("character", f"relupgrade{Shop_modelname}").objects.get_or_create(char=self.object.char, item=self.item)
 
+            # get points
+            context["upgrade_points"] = relUpgrade.points
+
+            # get urls to handle upgrades
+            context["buy_upgrade_url"] = reverse('character:buy_upgrade', args=[self.queryset.model, self.object.pk])
+            context["sell_upgrade_url"] = reverse('character:sell_upgrade', args=[self.queryset.model, self.object.pk])
+            context["attach_upgrade_url"] = reverse('character:attach_upgrade', args=[self.queryset.model, self.object.pk])
+            context["unattach_upgrade_url"] = reverse('character:unattach_upgrade', args=[self.queryset.model, self.object.pk])
+
             # gather upgrades
-            context["upgrades"] = self.item.possible_upgrades.select_related("tag", "prerequisite").order_by("ab_stufe", "tag__name")
+            context["upgrades"] = self.item.possible_upgrades.select_related("tag", "prerequisite")\
+                .annotate(
+                    choosable = Case(When(Q(pk__in=relUpgrade.get_choosable_Upgrades()) & Q(price__lte=self.object.char.geld), then=Value(relUpgrade.points > 0)), default=Value(False)),
+                ).order_by("-choosable", "tag__name", "name")
             context["owned_upgrades"] = Upgrade.objects\
                 .filter(Q(**{f"ownupgrade{Shop_modelname}__in": relUpgrade.own_upgrades.values_list("pk", flat=True)}))\
                 .annotate(
                     num = Subquery(relUpgrade.own_upgrades.filter(upgrade=OuterRef("pk")).values("num")[:1]),
+                    sell_price = Cast(F("price") * .4, output_field=IntegerField())
                 )\
-                .order_by("ab_stufe", "tag__name")
+                .order_by("tag__name", "name")
 
             # gather slots (with associated upgrades)
             slots = Slot.objects.filter(item=self.item).prefetch_related("tag").annotate(
                 num_tags = Count("tag"),
                 tags = ConcatSubquery(Tag.objects.filter(Q(**{f"slot{Shop_modelname}": OuterRef("pk")})).values("pk")),
                 upgrades = ConcatSubquery(UpgradeSlot.objects.filter(relitem=self.object, slot=OuterRef("pk")).values("upgrade")),
-            ).values("num", "tags", "tagnames", "num_tags", "upgrades")
+            ).values("pk", "num", "tags", "tagnames", "num_tags", "upgrades")
             all_tags = Tag.objects.all()
 
             # fill pks of Tag, Upgrade with the whole object
@@ -1284,15 +1288,11 @@ class RelItemUpgradeDetailView(VerifiedAccountMixin, DetailView):
                 
                 tag_pks = [int(pk) for pk in (slot["tags"] or "").split(",")] if slot["tags"] else []
                 slot["tags"] = [t for t in all_tags if t.pk in tag_pks]
+                slot["compatible_upgrades"] = context["owned_upgrades"].filter(Q(tag__in=slot["tags"]) & ~Q(pk__in=upgrade_pks))
 
             context["slots"] = slots
 
         return context
-
-    # TODO delete later
-    def get(self, request, *args, **kwargs):
-        messages.warning(request, "Diese Seite befindet sich zurzeit aktiv in Entwicklung bzgl. Upgrades")
-        return super().get(request, *args, **kwargs)
 
     def post(self, *args, **kwargs):
 
@@ -1319,3 +1319,189 @@ class RelItemUpgradeDetailView(VerifiedAccountMixin, DetailView):
         if notizen_form.is_valid() and (not name_form or name_form.is_valid()):
             return redirect(self.request.build_absolute_uri())
         return render(self.request, self.template_name, self.get_context_data(notizen_form=notizen_form, name_form=name_form))
+
+
+@require_POST
+@verified_account
+def buy_upgrade(request, rel_model: type[RelShop], pk: int):
+    redirect_response = redirect(reverse("character:relitem_upgrade_detail", args=[rel_model, pk]))
+
+    if rel_model == RelRamsch or rel_model.item.field.related_model not in shopmodel_upgrade_list:
+        messages.error(request, "Dafür gibt es keine Upgrades.")
+        return redirect_response
+
+    validation_res = validate_RelModel(request, rel_model, pk)
+    if validation_res["error"]:
+        messages.error(request, validation_res["error"])
+        return redirect("character:index")
+
+    rel_shop = validation_res["rel"]
+    upgrade = get_object_or_404(Upgrade, pk=request.POST.get("upgrade_pk"))
+    relUpgrade, _ = apps.get_model("character", f"relupgrade{rel_model._meta.model_name[3:]}").objects.get_or_create(char=rel_shop.char, item=rel_shop.item)
+
+    if relUpgrade.points < 1:
+        messages.error(request, "Du hast nicht genug Punkte, um das Upgrade zu kaufen.")
+        return redirect_response
+
+    if not relUpgrade.get_choosable_Upgrades().filter(pk=upgrade.pk).exists():
+        messages.error(request, "Du kannst das Upgrade nicht kaufen.")
+        return redirect_response
+
+    # pay 1 point
+    relUpgrade.points -= 1
+    relUpgrade.save(update_fields=["points"])
+
+    # pay money
+    char_card, _ = Card.objects.get_or_create(char=rel_shop.char, active=True)
+    char_card.money -= upgrade.price
+    char_card.save(update_fields=["money"])
+
+    spielleitung_spieler = get_object_or_404(Spieler, user__username__startswith="spielleit")
+    firma_card, _ = Card.objects.get_or_create(name=rel_shop.item.firma.name, spieler=spielleitung_spieler)
+    firma_card.money += upgrade.price
+    firma_card.save(update_fields=["money"])
+
+    # log money transaction
+    Transaction.objects.create(sender=char_card, receiver=firma_card, amount=upgrade.price, reason=f"kaufe Upgrade '{upgrade.name}' für {rel_shop.item}")
+
+    # add upgrade
+    own_upgrades = relUpgrade.own_upgrades.filter(upgrade=upgrade).first()
+    if own_upgrades:
+        own_upgrades.num += 1
+        own_upgrades.save(update_fields=["num"])
+    else:
+        relUpgrade.own_upgrades.create(relUpgrade=relUpgrade, upgrade=upgrade)
+
+    # log buying upgrade
+    Log.objects.create(art="U", spieler=request.spieler, char=rel_shop.char, notizen=f"'{upgrade.name}' für {rel_shop.item}", kosten=f"1 Upgradepunkt, {render_number(upgrade.price)} Drachmen")
+
+    messages.success(request, f"Upgrade '{upgrade.name}' gekauft.")
+    return redirect_response
+
+
+@require_POST
+@verified_account
+def sell_upgrade(request, rel_model: type[RelShop], pk: int):
+    redirect_response = redirect(reverse("character:relitem_upgrade_detail", args=[rel_model, pk]))
+
+    if rel_model == RelRamsch or rel_model.item.field.related_model not in shopmodel_upgrade_list:
+        messages.error(request, "Dafür gibt es keine Upgrades.")
+        return redirect_response
+
+    validation_res = validate_RelModel(request, rel_model, pk)
+    if validation_res["error"]:
+        messages.error(request, validation_res["error"])
+        return redirect("character:index")
+
+    rel_shop = validation_res["rel"]
+    upgrade = get_object_or_404(Upgrade, pk=request.POST.get("upgrade_pk"))
+    relUpgrade, _ = apps.get_model("character", f"relupgrade{rel_model._meta.model_name[3:]}").objects.get_or_create(char=rel_shop.char, item=rel_shop.item)
+
+    own_upgrades = relUpgrade.own_upgrades.filter(upgrade=upgrade).first()
+    if not own_upgrades or own_upgrades.num < 1:
+        messages.error(request, f"Das Upgrade besitzt du gar nicht.")
+        return redirect_response
+
+
+    # remove upgrade
+    if own_upgrades.num == 1: own_upgrades.delete()
+    else:
+        own_upgrades.num -= 1
+        own_upgrades.save(update_fields=["num"])
+
+    price = int((upgrade.price * .4) + .5) # sell price
+
+    # get money
+    char_card, _ = Card.objects.get_or_create(char=rel_shop.char, active=True)
+    char_card.money += price
+    char_card.save(update_fields=["money"])
+
+    spielleitung_spieler = get_object_or_404(Spieler, user__username__startswith="spielleit")
+    firma_card, _ = Card.objects.get_or_create(name=rel_shop.item.firma.name, spieler=spielleitung_spieler)
+    firma_card.money -= price
+    firma_card.save(update_fields=["money"])
+
+    # log money transaction
+    Transaction.objects.create(sender=firma_card, receiver=char_card, amount=price, reason=f"verkaufe Upgrade '{upgrade.name}' für {rel_shop.item}")
+
+    # log selling upgrade
+    Log.objects.create(art="S", spieler=request.spieler, char=rel_shop.char, notizen=f"'{upgrade.name}' für {rel_shop.item}", kosten=f"{render_number(price)} Drachmen")
+
+    messages.success(request, f"Upgrade '{upgrade.name}' verkauft.")
+    return redirect_response
+
+
+@require_POST
+@verified_account
+def unattach_upgrade(request, rel_model: type[RelShop], pk: int):
+    redirect_response = redirect(reverse("character:relitem_upgrade_detail", args=[rel_model, pk]))
+
+    if rel_model == RelRamsch or rel_model.item.field.related_model not in shopmodel_upgrade_list:
+        messages.error(request, "Dafür gibt es keine Upgrades.")
+        return redirect_response
+
+    validation_res = validate_RelModel(request, rel_model, pk)
+    if validation_res["error"]:
+        messages.error(request, validation_res["error"])
+        return redirect("character:index")
+
+    rel_shop = validation_res["rel"]
+    upgrade_slot = get_object_or_404(rel_shop.upgradeslot_set.select_related("upgrade"), upgrade__pk=request.POST.get("upgrade_pk"), slot__pk=request.POST.get("slot_pk"))
+    relUpgrade, _ = apps.get_model("character", f"relupgrade{rel_model._meta.model_name[3:]}").objects.get_or_create(char=rel_shop.char, item=rel_shop.item)
+
+    own_upgrades = relUpgrade.own_upgrades.filter(upgrade=upgrade_slot.upgrade).first()
+    if not own_upgrades:
+        relUpgrade.own_upgrades.create(relUpgrade=relUpgrade, upgrade=upgrade_slot.upgrade)
+    else:
+        own_upgrades.num += 1
+        own_upgrades.save(update_fields=["num"])
+
+
+    # remove upgrade_slot
+    upgrade_slot.delete()
+
+    messages.success(request, f"Upgrade verschoben.")
+    return redirect_response
+
+
+@require_POST
+@verified_account
+def attach_upgrade(request, rel_model: type[RelShop], pk: int):
+    redirect_response = redirect(reverse("character:relitem_upgrade_detail", args=[rel_model, pk]))
+
+    if rel_model == RelRamsch or rel_model.item.field.related_model not in shopmodel_upgrade_list:
+        messages.error(request, "Dafür gibt es keine Upgrades.")
+        return redirect_response
+
+    validation_res = validate_RelModel(request, rel_model, pk)
+    if validation_res["error"]:
+        messages.error(request, validation_res["error"])
+        return redirect("character:index")
+
+    # check upgrade duplicate at relItem
+    rel_shop = validation_res["rel"]
+    if rel_shop.upgradeslot_set.select_related("upgrade").filter(upgrade__pk=request.POST.get("upgrade_pk")).exists():
+        messages.error(request, "Das Upgrade ist bereits eingebaut, noch einmal geht nicht")
+        return redirect_response
+
+    slot = get_object_or_404(apps.get_model("shop", f"slot{rel_model._meta.model_name[3:]}"), pk=request.POST.get("slot_pk"))
+    upgrade = get_object_or_404(Upgrade, pk=request.POST.get("upgrade_pk"))
+    relUpgrade, _ = apps.get_model("character", f"relupgrade{rel_model._meta.model_name[3:]}").objects.get_or_create(char=rel_shop.char, item=rel_shop.item)
+    own_upgrades = relUpgrade.own_upgrades.filter(upgrade=upgrade).first()
+
+    # unattached uprade owned?
+    if not own_upgrades or own_upgrades.num < 1:
+        messages.error(request, f"Das Upgrade besitzt du gar nicht.")
+        return redirect_response
+
+    # move upgrade
+    if own_upgrades.num == 1: own_upgrades.delete()
+    else:
+        own_upgrades.num -= 1
+        own_upgrades.save(update_fields=["num"])
+
+    rel_shop.upgradeslot_set.create(upgrade=upgrade, relitem=rel_shop, slot=slot)
+
+    # finish
+    messages.success(request, f"Upgrade verschoben.")
+    return redirect_response

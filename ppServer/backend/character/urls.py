@@ -30,4 +30,8 @@ urlpatterns = [
     path('remove_item/<relshopmodel:rel_model>/<int:pk>/', views.remove_relshop, name='remove_item'),
     path('save_item_notizen/<str:relshop_model>/<int:pk>/', views.save_item_notizen, name='save_item_notizen'),
     path('save_story_notes/<int:pk>/', views.save_story_notes, name='save_story_notes'),
+    path('buy_upgrade/<relshopmodel:rel_model>/<int:pk>', views.buy_upgrade, name='buy_upgrade'),
+    path('sell_upgrade/<relshopmodel:rel_model>/<int:pk>', views.sell_upgrade, name='sell_upgrade'),
+    path('attach_upgrade/<relshopmodel:rel_model>/<int:pk>', views.attach_upgrade, name='attach_upgrade'),
+    path('unattach_upgrade/<relshopmodel:rel_model>/<int:pk>', views.unattach_upgrade, name='unattach_upgrade'),
 ]

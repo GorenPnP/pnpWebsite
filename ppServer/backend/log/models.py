@@ -32,6 +32,9 @@ kind_enum = [
     ("j", "Inventar-Item verbraucht"),
     ("q", "Inventar-Item angelegt"),
     ("w", "Inventar-Item verkauft"),
+
+    ("U","Upgrade gekauft"),
+    ("S","Upgrade verkauft"),
 ]
 
 

@@ -61,7 +61,6 @@
             clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
             background-color: var(--bs-body-color);
             color: var(--bs-text-color, #000000);
-            opacity: .85;
 
             display: grid;
             align-content: center;
@@ -86,6 +85,22 @@
         }
 
         .item-container {  margin: 0; }
+    }
+    .upgrade-btn-container {
+        display: flex;
+
+        border-radius: 5px;
+        overflow: hidden;
+        width: fit-content;
+
+        & > *, [type=submit] {
+            margin: 0;
+            border-radius: 0;
+        }
+        [type=submit] {
+            width: fit-content;
+            height: 100%;
+        }
     }
 </style>
 <script src="{% static 'character/js/jquery-3.7.0.slim.min.js' %}"></script>
@@ -126,6 +141,7 @@
 </div>
 
 <h2>Produktdaten</h2>
+{% if slots %} <p class="text-muted">Werte ohne Effekte von eingebauten Upgrades</p>{% endif %}
 
 <div class="table-container table-responsive">
     <table class="table table-dark table-striped table-hover">
@@ -151,7 +167,7 @@
     {% for slot in slots %}
     
         {% with ''|center:slot.num as range %}{% for _ in range %}
-        <li class="d-flex my-2 gap-2">
+        <li class="d-flex align-items-center my-2 gap-2">
             <div title="{{ slot.tagnames }}" class="hexagon hexagon--{{ slot.num_tags }}">
                 {% for tag in slot.tags %}
                 {% if tag.icon %}<div class="img-container"><img src="{{ tag.icon.url }}"></div>{% else %}<span>{{ tag.name.0 }}</span>{% endif %}
@@ -159,11 +175,38 @@
             </div>
 
             <!-- used upgrade for the slot -->
-            {% for upgrade in slot.upgrades %}
-                {% if forloop.parentloop.counter0 == forloop.counter0 %}
-                {% include 'shop/list_item/upgrade.html' with obj=upgrade %}
+            {% if forloop.counter > slot.upgrades|length %}
+                {% if slot.compatible_upgrades %}
+                    <form method="post" action="{{ attach_upgrade_url }}">
+                        {% csrf_token %}
+                        <input type="hidden" name="slot_pk" value="{{ slot.pk }}">
+
+                        <div class="upgrade-btn-container">
+                            <select class="form-select" aria-label="Wähle eines deiner Upgrades für diesen Slot" name="upgrade_pk" required="true">
+                                <option selected disabled value="">Wähle eines deiner Upgrades für diesen Slot</option>
+                                {% for upgrade in slot.compatible_upgrades %}<option value="{{ upgrade.pk }}">{{ upgrade.name }}</option>{% endfor %}
+                            </select>
+                            <button class="btn btn-primary" type="submit" aria-label="Upgrade in den Slot einbauen" titel="Upgrade in den Slot einbauen">+</button>
+                        </div>
+                    </form>
+                {% else %}
+                    <small class="text-muted">Du hast keine Upgrades, die in diesen Slot passen.</small>
                 {% endif %}
-            {% endfor %}
+            {% else %}
+                {% for upgrade in slot.upgrades %}
+                    {% if forloop.parentloop.counter0 == forloop.counter0 %}
+                        <div class="upgrade-btn-container">
+                            {% include 'shop/list_item/upgrade.html' with obj=upgrade %}
+                            <form method="post" action="{{ unattach_upgrade_url }}">
+                                {% csrf_token %}
+                                <input type="hidden" name="slot_pk" value="{{ slot.pk }}">
+                                <input type="hidden" name="upgrade_pk" value="{{ upgrade.pk }}">
+                                <button type="submit" class="btn btn-primary" aria-label="Upgrade aus dem Slot rausnehmen" title="Upgrade aus dem Slot rausnehmen">-</button>
+                            </form>
+                        </div>
+                    {% endif %}
+                {% endfor %}
+            {% endif %}
 
             {% endfor %}{% endwith %}
         </li>
@@ -175,18 +218,64 @@
 <h2>nicht verteilte Upgrades</h2>
 <ul>
     {% for upgrade in owned_upgrades %}
-    <li>{{ upgrade.num }}x {% include 'shop/list_item/upgrade.html' with obj=upgrade %}</li>
+        {% with ''|center:upgrade.num as range %}{% for _ in range %}
+            <li class="my-2 upgrade-btn-container">
+                {% include 'shop/list_item/upgrade.html' with obj=upgrade %}
+                <form method="post" action="{{ sell_upgrade_url }}">
+                    {% csrf_token %}
+                    <input type="hidden" name="upgrade_pk" value="{{ upgrade.pk }}">
+                    <button type="submit" class="btn btn-warning">Verkaufen<span class="d-block" style="font-size: smaller;">({{ upgrade.sell_price }} Dr.)</span></button>
+                </form>
+            </li>
+        {% endfor %}{% endwith %}
     {% endfor %}
 </ul>
 {% endif %}
 
 {% if upgrades %}
-<h2>alle möglichen Upgrades <a class="h5" href="{{ shop_url }}">s. {{ object.name }} im Shop</a></h2>
-<ul>
-    {% for upgrade in upgrades %}
-    <li>{% include 'shop/list_item/upgrade.html' with obj=upgrade %}</li>
-    {% endfor %}
-</ul>
+<h2>Alle Upgrades <a class="h5 text-muted" href="{{ shop_url }}">s. {{ object.name }} im Shop</a></h2>
+<p>Jedes Upgrade kostet 1 Punkt. Du hast <b>{{ upgrade_points }}</b> Punkt/e und <b>{{ rel.char.geld }}</b> Drachmen.</p>
+
+
+{% regroup upgrades by choosable as upgrade_list %}
+{% for choosable, grouped_upgrades in upgrade_list %}
+    {% if choosable and grouped_upgrades|length %}
+
+    <ul>
+        {% for upgrade in grouped_upgrades %}
+        <li class="my-2 upgrade-btn-container">
+            {% include 'shop/list_item/upgrade.html' with obj=upgrade %}
+            <form method="post" action="{{ buy_upgrade_url }}">
+                {% csrf_token %}
+                <input type="hidden" name="upgrade_pk" value="{{ upgrade.pk }}">
+                <input type="submit" class="btn btn-primary" value="Kaufen">
+            </form>
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+    {% if not choosable and grouped_upgrades|length %}
+    <div class="accordion accordion-dark" style="width: fit-content;" id="accordion-blockedUpgrades">
+        <div class="accordion-item">
+            <h2 class="accordion-header" id="accordion-blockedUpgrades-heading">
+                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#accordion-blockedUpgrades-item" aria-expanded="false" aria-controls="accordion-blockedUpgrades-item">
+                    Aktuell nicht kaufbare Upgrades
+                </button>
+            </h2>
+            <div id="accordion-blockedUpgrades-item" class="accordion-collapse collapse" aria-labelledby="accordion-blockedUpgrades-heading" data-bs-parent="#accordion-blockedUpgrades">
+                <div class="accordion-body">
+                    <ul>
+                        {% for upgrade in grouped_upgrades %}
+                        <li>{% include 'shop/list_item/upgrade.html' with obj=upgrade %}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+{% endfor %}
+
 {% endif %}
 
 
