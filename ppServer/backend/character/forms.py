@@ -1,9 +1,7 @@
-import json
-
 from django import forms
 
-from crispy_forms.bootstrap import AppendedText, Tab, TabHolder, Container, InlineField, FieldWithButtons
-from crispy_forms.layout import Layout, Submit, HTML, Fieldset, ButtonHolder, LayoutObject, TEMPLATE_PACK, Div, Field
+from crispy_forms.bootstrap import AppendedText, Tab, TabHolder, Container, FieldWithButtons
+from crispy_forms.layout import Layout, Submit, HTML, Fieldset, LayoutObject, TEMPLATE_PACK, Div, Field
 from django.db import transaction
 from django.forms.widgets import HiddenInput
 from django.urls import reverse
@@ -436,7 +434,7 @@ def get_OwnUpgradeForm(m: type[OwnUpgrade]) -> type[forms.ModelForm]:
     class OwnUpgradeForm(forms.ModelForm):
         class Meta:
             model = m
-            fields = ["relUpgrade", "num", "upgrade"]
+            fields = ["id", "relUpgrade", "num", "upgrade"]
 
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
@@ -447,7 +445,7 @@ def get_OwnUpgradeForm(m: type[OwnUpgrade]) -> type[forms.ModelForm]:
 
 
             self.helper.layout = Layout(
-                "relUpgrade",
+                "id", "relUpgrade",
                 Div(
                     Field('num', wrapper_class='col-12 col-sm-2'),
                     Field('upgrade', wrapper_class='col-12 col-sm-8'),

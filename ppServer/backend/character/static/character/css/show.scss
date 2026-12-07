@@ -101,3 +101,8 @@ table { overflow-x: auto; }
     --bs-accordion-body-padding-x: .5rem;
     --bs-accordion-body-padding-y: .5rem;
 }
+
+#after-header { overflow-x: hidden; }
+.aside--auswertung .upgrade-fieldset input[type=number] {
+    width: calc(100% - 8ch);
+}

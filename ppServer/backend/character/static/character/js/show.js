@@ -1,6 +1,9 @@
 function init_current_story() {
     const container = document.querySelector(".aside--story");
 
+    // aside is not displayed
+    if (!container) return;
+
     // mana
     const mana_tag = container.querySelector("#id_mana");
     const max_mana = [...document.querySelectorAll("section#values tbody tr")].reduce((acc, tr) => {
@@ -38,7 +41,7 @@ init_current_story();
 // init MD-Editors
 const element = document.querySelector(".aside--story .story-note-form textarea");
 
-let initialValue = element.value?.trim() || "";
+let initialValue = element?.value?.trim() || "";
 try {
     initialValue = JSON.parse(initialValue)["text"] || " ";
 } catch {};
@@ -51,10 +54,10 @@ const notes_editor = new EasyMDE({
 
 
 // wait for events
-document.querySelector(".aside--story .story-note-form").addEventListener("input", function() {
+document.querySelector(".aside--story .story-note-form")?.addEventListener("input", function() {
     axios.post(this.action, new FormData(this));
 });
-document.querySelector(".aside--story .story-note-form").addEventListener("reset", function(e) {
+document.querySelector(".aside--story .story-note-form")?.addEventListener("reset", function(e) {
     e.preventDefault();
 
     notes_editor.value("");

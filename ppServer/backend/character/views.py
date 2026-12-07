@@ -25,6 +25,7 @@ import django_tables2 as tables
 
 from base.abstract_views import GenericTable
 from campaign.forms import AuswertungForm, LarpAuswertungForm
+from campaign.views import _get_auswertung_formsets
 from cards.models import Card, Transaction
 from effect.models import RelEffect
 from log.create_log import render_number
@@ -156,7 +157,6 @@ class ShowView(VerifiedAccountMixin, DetailView):
             "story_notes_form": StoryNotesForm(instance=curr_story),
             "spend_money_form": SpendMoneyForm(sender_card=char.card),
             "regex_escaped_name": re.escape(char.name),
-            "auswertung_form": LarpAuswertungForm() if char.larp else AuswertungForm(),
 
             **self.get_personal(char),
             **self.get_resources(char),
@@ -172,6 +172,7 @@ class ShowView(VerifiedAccountMixin, DetailView):
             **self.get_affektivität(char),
             **self.get_inventory(char),
             **self.get_effekte(char),
+            **self.get_auswertung(char),
         }
 
 
@@ -593,6 +594,12 @@ class ShowView(VerifiedAccountMixin, DetailView):
                 )
         }
 
+    def get_auswertung(self, char):
+
+        return {
+            "auswertung_form": LarpAuswertungForm() if char.larp else AuswertungForm(),
+            "auswertung_formsets": _get_auswertung_formsets(char),
+        }
 
 class HistoryView(VerifiedAccountMixin, tables.SingleTableMixin, TemplateView):
 
@@ -1252,7 +1259,7 @@ class RelItemUpgradeDetailView(VerifiedAccountMixin, DetailView):
             relUpgrade, _ = apps.get_model("character", f"relupgrade{Shop_modelname}").objects.get_or_create(char=self.object.char, item=self.item)
 
             # get points
-            context["upgrade_points"] = relUpgrade.points
+            context["upgrade_points"] = relUpgrade.points + (self.object.char.zauber_upgrade_points if self.item._meta.model == Zauber else 0)
 
             # get urls to handle upgrades
             context["buy_upgrade_url"] = reverse('character:buy_upgrade', args=[self.queryset.model, self.object.pk])
@@ -1263,7 +1270,7 @@ class RelItemUpgradeDetailView(VerifiedAccountMixin, DetailView):
             # gather upgrades
             context["upgrades"] = self.item.possible_upgrades.select_related("tag", "prerequisite")\
                 .annotate(
-                    choosable = Case(When(Q(pk__in=relUpgrade.get_choosable_Upgrades()) & Q(price__lte=self.object.char.geld), then=Value(relUpgrade.points > 0)), default=Value(False)),
+                    choosable = Case(When(Q(pk__in=relUpgrade.get_choosable_Upgrades()) & Q(price__lte=self.object.char.geld), then=Value(context["upgrade_points"] > 0)), default=Value(False)),
                 ).order_by("-choosable", "tag__name", "name")
             context["owned_upgrades"] = Upgrade.objects\
                 .filter(Q(**{f"ownupgrade{Shop_modelname}__in": relUpgrade.own_upgrades.values_list("pk", flat=True)}))\
@@ -1339,7 +1346,8 @@ def buy_upgrade(request, rel_model: type[RelShop], pk: int):
     upgrade = get_object_or_404(Upgrade, pk=request.POST.get("upgrade_pk"))
     relUpgrade, _ = apps.get_model("character", f"relupgrade{rel_model._meta.model_name[3:]}").objects.get_or_create(char=rel_shop.char, item=rel_shop.item)
 
-    if relUpgrade.points < 1:
+    # use general zauber points
+    if relUpgrade.points < 1 and rel_model != RelZauber or (relUpgrade.points + rel_shop.char.zauber_upgrade_points) < 1:
         messages.error(request, "Du hast nicht genug Punkte, um das Upgrade zu kaufen.")
         return redirect_response
 
@@ -1348,8 +1356,12 @@ def buy_upgrade(request, rel_model: type[RelShop], pk: int):
         return redirect_response
 
     # pay 1 point
-    relUpgrade.points -= 1
-    relUpgrade.save(update_fields=["points"])
+    if relUpgrade.points < 1:
+        rel_shop.char.zauber_upgrade_points -= 1
+        rel_shop.char.save(update_fields=["zauber_upgrade_points"])
+    else:
+        relUpgrade.points -= 1
+        relUpgrade.save(update_fields=["points"])
 
     # pay money
     char_card, _ = Card.objects.get_or_create(char=rel_shop.char, active=True)
@@ -1492,6 +1504,11 @@ def attach_upgrade(request, rel_model: type[RelShop], pk: int):
     # unattached uprade owned?
     if not own_upgrades or own_upgrades.num < 1:
         messages.error(request, f"Das Upgrade besitzt du gar nicht.")
+        return redirect_response
+
+    # check for matching tags
+    if not slot.tag.filter(pk=upgrade.tag.pk).exists():
+        messages.error(request, "Das Upgrade hat nicht das richtige Tag für den Slot.")
         return redirect_response
 
     # move upgrade
