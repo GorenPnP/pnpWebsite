@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.db.models import Q
 from django.contrib import messages
 from django.forms.models import inlineformset_factory
 from django.shortcuts import get_object_or_404, redirect
@@ -19,6 +20,12 @@ def _get_auswertung_formsets(char, data=None):
     formsets = []
     for model in shopmodel_upgrade_list:
         RelUpgrade = getattr(model, f"relupgrade{model._meta.model_name}_set").rel.related_model
+
+        # create missing RelUpgrade entries for char
+        missing_items = model.objects.filter(Q(**{f"rel{model._meta.model_name}__char": char}) & ~Q(pk__in=RelUpgrade.objects.filter(char=char).values_list("item__pk", flat=True)))[:]
+        if len(missing_items):
+            RelUpgrade.objects.bulk_create([RelUpgrade(char=char, item=i) for i in missing_items])
+
         formsets.append({
             "model_name": model._meta.verbose_name_plural,
             "formset": inlineformset_factory(
