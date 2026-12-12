@@ -88,7 +88,7 @@ Bild | Gatter | Zeichen | beheben | Verhalten
 - `//drag` - `//drop`
 - `//inject` - `//crystallize`
 - `//forward` - `//return`
- loading="lazy"
+
 # ConverterConfig
 ```json
 {
