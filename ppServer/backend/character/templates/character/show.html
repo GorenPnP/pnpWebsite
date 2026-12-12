@@ -83,16 +83,21 @@
                     {% for formset in auswertung_formsets %}
                         <fieldset class="mb-2 upgrade-fieldset {% if formset.formset|length == 0 %}visually-hidden{% endif %}">
                             <legend class="my-2 fs-6">{{ formset.model_name }}</legend>
-                            {{ formset.formset.management_form }}
+
                             <ul>
                             {% for form in formset.formset %}
-                                <li class="py-1"><em>{{ form.instance.item.name }}</em>
-                                    <div class="d-flex gap-1">{{ form.points }} Punkte</div>
+                                <li class="py-1">
+                                    <div class="d-flex align-items-baseline gap-2 flex-wrap w-100 justify-content-between">
+                                        <em>{{ form.instance.item.name }}</em>
+                                        <small class="form-group d-flex align-items-baseline gap-1">{{ form.points }} Punkte</small>
+                                    </div>
                                     {{ form.unlocked_upgrades }}
                                     {% for f in form.hidden_fields %}{{ f }}{% endfor %}
                                 </li>
                             {% endfor %}
                             </ul>
+
+                            {{ formset.formset.management_form }}
                         </fieldset>
                     {% endfor %}
 

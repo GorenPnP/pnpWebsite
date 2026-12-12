@@ -80,6 +80,7 @@ def get_RelUpgradeInLineForm(m: type[RelUpgrade]) -> forms.ModelForm:
             super().__init__(*args, **kwargs)
 
             self.initial["points"] = 0
+            self.fields["points"].widget.attrs.update({ 'class': 'form-control', 'style': 'max-width: 9ch' })
 
             # limit choices of unlocked_upgrades to unlockable for type[BaseShop] or instance if available
             ShopModel = m.item.field.related_model
