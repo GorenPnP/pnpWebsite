@@ -2,15 +2,18 @@ import json, xlsxwriter, re, math
 
 from io import BytesIO
 
+from django.apps import apps
 from django.db.models.functions import Concat
 from django.db.models import F, Subquery, OuterRef, Value, CharField
 from django.http import HttpResponse
 
 from character.models.base import *
 from character.models.rel import *
+from character.models.relshop import RelRamsch, RelShop as BaseRelShop
 from character.models.char import Charakter
-from log.models import Log
 from core.utils import ConcatSubquery
+from log.models import Log
+from shop.views.list import shopmodel_upgrade_list
 
 class CharakterExporter:
     COLOR = {
@@ -530,6 +533,7 @@ class CharakterExporter:
                 werte_ws.write(f"A{ROW}", r.ability.name, format_border_left)
                 werte_ws.merge_range(f"B{ROW}:G{ROW}", r.ability.beschreibung, format_text_wrap)
                 werte_ws.write(f"H{ROW}", r.notizen, format_border_right)
+
         # Klassen-Fähigkeiten
         ROW += 1
         werte_ws.merge_range(f"A{ROW}:H{ROW}", "Klassen-Eigenschaften/Fähigkeiten", format_ramsch_titel)
@@ -538,71 +542,13 @@ class CharakterExporter:
             werte_ws.write(f"A{ROW}", r.ability.name, format_border_left)
             werte_ws.merge_range(f"B{ROW}:G{ROW}", r.ability.beschreibung, format_text_wrap)
             werte_ws.write(f"H{ROW}", r.notizen, format_border_right)
-        # Zauber, Rituale & Runen
-        ROW += 1
-        start_zauberrow = ROW
-        werte_ws.merge_range(f"A{ROW}:H{ROW}", "Zauber, Rituale und Runen", format_ramsch_titel)
-        for r in self.char.relzauber_set.prefetch_related("item").all():
-            ROW += 1
-            werte_ws.write_row(f"A{ROW}", [r.item.name], format_border_left)
-            werte_ws.write(f"H{ROW}", None, format_border_right)
-        
-        end_zauberrow = ROW
-        ROW = start_zauberrow
-        for r in self.char.relritual_rune_set.prefetch_related("item").all():
-            ROW += 1
-            werte_ws.write(f"D{ROW}", "")
-            werte_ws.merge_range(f"E{ROW}:G{ROW}", r.item.name)
-            werte_ws.write(f"H{ROW}", None, format_border_right)
+
         # Talente
-        ROW = max(end_zauberrow, ROW) + 1
+        ROW += 1
         werte_ws.merge_range(f"A{ROW}:H{ROW}", "Talente", format_ramsch_titel)
         for r in self.char.reltalent_set.prefetch_related("talent").all():
             ROW += 1
             werte_ws.write_row(f"A{ROW}", [r.talent.titel], format_border_left)
-            werte_ws.write(f"H{ROW}", None, format_border_right)
-        # Items
-        ROW += 1
-        werte_ws.merge_range(f"A{ROW}:H{ROW}", "Items", format_ramsch_titel)
-        for r in self.char.relitem_set.prefetch_related("item").all():
-            ROW += 1
-            werte_ws.write(f"A{ROW}", "", format_border_left)
-            werte_ws.write(f"B{ROW}", r.item.name)
-            werte_ws.write(f"H{ROW}", None, format_border_right)
-        # Nahkampf-/Wurfwaffen
-        ROW += 1
-        werte_ws.merge_range(f"A{ROW}:H{ROW}", "Nahkampf-/Wurfwaffen", format_ramsch_titel)
-        for r in self.char.relnahkampfwaffe_set.prefetch_related("item").all():
-            ROW += 1
-            werte_ws.write(f"A{ROW}", "", format_border_left)
-            werte_ws.write(f"B{ROW}", r.item.name)
-            werte_ws.write(f"H{ROW}", None, format_border_right)
-        # Fernkampfwaffen
-        ROW += 1
-        werte_ws.merge_range(f"A{ROW}:H{ROW}", "Fernkampfwaffen", format_ramsch_titel)
-        for r in self.char.relfernkampfwaffe_set.prefetch_related("item").all():
-            ROW += 1
-            werte_ws.write(f"A{ROW}", "", format_border_left)
-            werte_ws.write_row(f"B{ROW}", [r.item.name, f"Präzi {r.item.präzision}"])
-            werte_ws.write(f"H{ROW}", None, format_border_right)
-        # Technik
-        ROW += 1
-        werte_ws.merge_range(f"A{ROW}:H{ROW}", "Technische Geräte", format_ramsch_titel)
-        for r in self.char.reltechnik_set.prefetch_related("item").all():
-            ROW += 1
-            werte_ws.write(f"A{ROW}", "", format_border_left)
-            werte_ws.write(f"B{ROW}", r.item.name)
-            werte_ws.write(f"H{ROW}", None, format_border_right)
-        # TODO ?
-        ROW += 1
-        werte_ws.merge_range(f"A{ROW}:H{ROW}", "Holoboard & Zubehör", format_ramsch_titel)
-        # Einbauten
-        ROW += 1
-        werte_ws.merge_range(f"A{ROW}:H{ROW}", "Cyber- und Bioware", format_ramsch_titel)
-        for r in self.char.releinbaute_set.prefetch_related("item").all():
-            ROW += 1
-            werte_ws.write(f"A{ROW}", "", format_border_left)
-            werte_ws.write(f"B{ROW}", r.item.name)
             werte_ws.write(f"H{ROW}", None, format_border_right)
 
         # Affektivität
@@ -619,6 +565,9 @@ class CharakterExporter:
             werte_ws.write_row(f"B{ROW}", aff[1:3] if aff is not None else [None, None], format_border_right)
             werte_ws.merge_range(f"D{ROW}:E{ROW}", "?", format_border_right)
             werte_ws.merge_range(f"F{ROW}:H{ROW}", aff[3] if aff is not None else None, format_border_right)
+
+        ROW = self._render_shop(wb, werte_ws, ROW+1)
+
         # Notizen
         notizen = [self.char.sonstige_items, self.char.notizen]
         if self.char.no_MA_MG:
@@ -632,13 +581,70 @@ class CharakterExporter:
         if "skilltree" in self.char.processing_notes:
             for s in self.char.processing_notes["skilltree"]: notizen.append(s)
 
-        ROW += 1
         werte_ws.merge_range(f"A{ROW}:H{ROW}", "Notizen", format_ramsch_titel)
         ROW += 1
         werte_ws.merge_range(f"A{ROW}:H{ROW+4}", "\n".join([n for n in notizen if n]), format_large_cell)
         ROW += 4
 
         return werte_ws
+
+    def _render_shop(self, wb, werte_ws, ROW):
+        # format
+        format_border_left =        wb.add_format({"left": 1})
+        format_border_right =       wb.add_format({"right": 1})
+        format_border_left_right =  wb.add_format({"left": 1, "right": 1})
+        format_ramsch_titel =       wb.add_format({'align': 'center', "valign": "vcenter", 'bold': True, 'italic': True, 'underline': True, "font_size": 12, "border": 1})
+        format_bold =       wb.add_format({'bold': True})
+                
+        werte_ws.merge_range(f"A{ROW}:H{ROW}", "Inventar", format_ramsch_titel)
+        ROW += 1
+        werte_ws.write(f"A{ROW}", "Item", format_ramsch_titel)
+        werte_ws.merge_range(f"B{ROW}:C{ROW}", "Notizen", format_ramsch_titel)
+        werte_ws.merge_range(f"D{ROW}:H{ROW}", "ggf. Upgrades", format_ramsch_titel)
+        ROW += 1
+
+        for RelShop in [m for m in apps.get_models("character") if not m._meta.abstract and issubclass(m, BaseRelShop)]:
+
+            qs = RelShop.objects.filter(char=self.char)
+            has_upgrades = False
+            if RelShop != RelRamsch:
+                qs = qs.prefetch_related("item")
+                if RelShop.item.field.related_model in shopmodel_upgrade_list:
+                    has_upgrades = True
+                    qs = qs.prefetch_related("upgradeslot_set__upgrade")
+
+            qs = qs[:]
+            if len(qs):
+                werte_ws.merge_range(f"A{ROW}:H{ROW}", RelShop._meta.verbose_name_plural, format_bold)
+                ROW += 1
+
+            for rel in qs:
+                werte_ws.write(f"A{ROW}", rel.item.__str__(), format_border_left)
+                werte_ws.merge_range(f"B{ROW}:C{ROW}", rel.notizen, format_border_left_right)
+
+                upgrades = ""
+                if has_upgrades: upgrades = ", ".join([slot.upgrade.name for slot in rel.upgradeslot_set.all()])
+                werte_ws.merge_range(f"D{ROW}:H{ROW}", upgrades, format_border_right)
+                    
+                ROW += 1
+
+        # Upgrades & points
+        werte_ws.merge_range(f"A{ROW}:H{ROW}", "Upgrades & Upgradepunkte", format_ramsch_titel)
+        ROW += 1
+        werte_ws.write_row(f"A{ROW}", ["Item", "Punkte"], format_ramsch_titel)
+        werte_ws.merge_range(f"C{ROW}:E{ROW}", "ungenutzte Upgrades", format_ramsch_titel)
+        werte_ws.merge_range(f"F{ROW}:H{ROW}", "freigeschaltete Upgrades", format_ramsch_titel)
+        ROW += 1
+        for RelUpgrade in [apps.get_model("character", f"relupgrade{shop._meta.model_name}") for shop in shopmodel_upgrade_list]:
+            for rel in RelUpgrade.objects.prefetch_related("item", f"own_upgrades", "unlocked_upgrades").filter(char=self.char):
+                werte_ws.write(f"A{ROW}", rel.item.__str__(), format_border_left_right)
+                werte_ws.write(f"B{ROW}", rel.points, format_border_left_right)
+                werte_ws.merge_range(f"C{ROW}:E{ROW}", ", ".join([f"{o.num}x {o.upgrade.name}" for o in rel.own_upgrades.all()]), format_border_right)
+                werte_ws.merge_range(f"F{ROW}:H{ROW}", ", ".join([o.name for o in rel.unlocked_upgrades.all()]), format_border_right)
+                ROW += 1
+
+        return ROW
+
 
 
     def _media(self, wb, werte_ws):

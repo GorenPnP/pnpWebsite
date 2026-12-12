@@ -245,7 +245,7 @@ class ShowView(VerifiedAccountMixin, DetailView):
 
         # collect unused Upgrades (format {item_type, item_name, num, upgrade}[] of all OwnUpgrades)
         upgrades = sorted([
-            entry for m in apps.get_models("character") if issubclass(m, OwnUpgrade) for entry in m.objects.annotate(
+            entry for m in apps.get_models("character") if issubclass(m, OwnUpgrade) for entry in m.objects.filter(relUpgrade__char=char).annotate(
                 # verbose_name of relUpgrade.item's model
                 item_type=Value(m.relUpgrade.field.related_model.item.field.related_fields[0][0].related_model._meta.verbose_name)
             ).values("item_type", "relUpgrade__item__name", "num", "upgrade__name")
