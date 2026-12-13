@@ -1236,6 +1236,7 @@ class RelItemUpgradeDetailView(VerifiedAccountMixin, DetailView):
             'astrale_reaktion': {"type": "char", "mode": "append"},
             'physischer_widerstand': {"type": "char", "mode": "append"},
             'astraler_widerstand': {"type": "char", "mode": "append"},
+            'manaverbrauch': {"type": "int", "mode": "append"},
         }
         upgrades = {}
         if self.queryset.model.item.field.related_model in shopmodel_upgrade_list:
