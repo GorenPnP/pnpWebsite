@@ -253,7 +253,7 @@ class BaseShop(models.Model):
             return self.annotate(
                 _discounts = self._discounts(),
                 special_offer = ~Q(_discounts=None),
-                discount = Coalesce(F("_discounts"), self._modifiers()), # discount in %
+                discount = Coalesce(F("_discounts"), self._modifiers(), Value(0)), # discount in %
                 curr_price = Case(
                     # use None when price is None
                     When(price=None, then=None), default=
