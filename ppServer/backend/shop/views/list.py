@@ -219,7 +219,14 @@ class MixedListFilterMixin(ListFilterMixin):
                 .order_by(self.ordering)
 
         # sort objects (manually ordered by order-field or name)
-        return sorted(objects, key=lambda a: getattr(a, self.ordering.replace("-", "")), reverse=self.ordering[0] == "-")
+        field = self.ordering.replace("-", "")
+        reverse = self.ordering[0] == "-"
+
+        def sort_key(obj):
+            val = getattr(obj, field, None)
+            return (val is None, val if val is not None else "")  # returns a tuple that is evaluated from left to right. Only continues when the values are the same -> "" only compared against ""
+
+        return sorted(objects, key=sort_key, reverse=reverse)
 
     # NOTE GET is a View thing...
     def get(self, request, *args, **kwargs):
