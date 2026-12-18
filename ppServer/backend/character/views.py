@@ -539,7 +539,6 @@ class ShowView(VerifiedAccountMixin, DetailView):
         return {
             "inventory": sorted(objects, key=lambda o: o.item.name.lower() if hasattr(o.item, "name") else o.item.lower()),
             "ramsch_form": CreateRamschForm(initial={"char": char.pk}),
-            "inventory__random_items": format_html(re.sub("\n", "<br>", char.sonstige_items, 0, re.MULTILINE)),
 
             "zauber": self.get_item_qs(RelZauber, char),
             "ritual": self.get_item_qs(RelRitual_Rune, char),
@@ -837,7 +836,7 @@ def remove_relshop(request, rel_model: type[RelShop], pk: int):
 
     rel_shop = validation_res["rel"]
     # don't allow if it still has upgrades in slots
-    if rel_shop.item._meta.model in shopmodel_upgrade_list and rel_shop.upgradeslot_set.exists():
+    if rel_model != RelRamsch and rel_shop.item._meta.model in shopmodel_upgrade_list and rel_shop.upgradeslot_set.exists():
         messages.error(request, f"Da hängen noch Upgrades dran! Wenn du fortfahren willst, nehme vorher alle Upgrades aus den Slots.")
         return redirect(reverse("character:relitem_upgrade_detail", args=[rel_model, pk]))
 
@@ -1347,17 +1346,19 @@ class RelItemUpgradeDetailView(VerifiedAccountMixin, DetailView):
     def post(self, *args, **kwargs):
 
         # notizen
-        notizen_form = get_RelShopNotizenForm(self.queryset.model)(data=self.request.POST, instance=self.object, prefix="notizen")
-        notizen_form.full_clean()
+        notizen_form = None
+        if any(k.startswith("notizen-") for k in self.request.POST):
+            notizen_form = get_RelShopNotizenForm(self.queryset.model)(data=self.request.POST, instance=self.object, prefix="notizen")
+            notizen_form.full_clean()
 
-        if notizen_form.is_valid():
-            notizen_form.save()
-        else:
-            messages.error(self.request, "Beim Speichern der Notizen ist etwas schief gelaufen")
+            if notizen_form.is_valid():
+                notizen_form.save()
+            else:
+                messages.error(self.request, "Beim Speichern der Notizen ist etwas schief gelaufen")
 
         # item name for RelRamsch
         name_form = None
-        if self.queryset.model == RelRamsch:
+        if self.queryset.model == RelRamsch and any(k.startswith("name-") for k in self.request.POST):
             name_form = RelRamschNameForm(data=self.request.POST, files=self.request.FILES, instance=self.object, prefix="name")
             name_form.full_clean()
 
@@ -1366,7 +1367,7 @@ class RelItemUpgradeDetailView(VerifiedAccountMixin, DetailView):
             else:
                 messages.error(self.request, "Beim Speichern der Notizen ist etwas schief gelaufen")
 
-        if notizen_form.is_valid() and (not name_form or name_form.is_valid()):
+        if (not notizen_form or notizen_form.is_valid()) and (not name_form or name_form.is_valid()):
             return redirect(self.request.build_absolute_uri())
         return render(self.request, self.template_name, self.get_context_data(notizen_form=notizen_form, name_form=name_form))
 

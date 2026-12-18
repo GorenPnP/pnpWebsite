@@ -5,8 +5,8 @@ from .permissions import CustomPermission
 def validate_RelModel(request, Model: type[RelShop], pk: int):
 
     # get rel
-    qs = Model.objects.select_related("char__eigentümer", "char__card", "item__firma").filter(pk=pk)
-    if Model != RelRamsch: qs = qs.prefetch_related("item")
+    qs = Model.objects.select_related("char__eigentümer", "char__card").filter(pk=pk)
+    if Model != RelRamsch: qs = qs.select_related("item__firma")
     rel_shop = qs.first()
 
     # assert item existance

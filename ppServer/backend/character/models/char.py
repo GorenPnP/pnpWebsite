@@ -111,7 +111,6 @@ class Charakter(models.Model):
     # Geschreibsel
     notizen = models.TextField(blank=True, null=True)
     persönlicheZiele = models.TextField(blank=True, null=True)
-    sonstige_items = models.TextField(default='', blank=True)
 
     # M2M #
     klassen = models.ManyToManyField(Klasse, through="character.RelKlasse", blank=True)

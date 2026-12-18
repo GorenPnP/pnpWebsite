@@ -68,7 +68,7 @@ class CharacterForm(forms.ModelForm):
             "ep", "ep_stufe", "skilltree_stufe",
             "HPplus_geistig", "HPplus", "HPplus_fix",
             "wesenschaden_waff_kampf", "wesenschaden_andere_gestalt", "crit_attack", "crit_defense", "initiative_bonus", "physische_reaktion_bonus", "physischer_widerstand_bonus", "physischer_widerstand_bonus_str", "astrale_reaktion_bonus", "astraler_widerstand_bonus_str", "manaoverflow_bonus", "nat_regeneration_bonus", "immunsystem_bonus",
-    	    "notizen", "persönlicheZiele", "sonstige_items", "affektivitäten",
+    	    "notizen", "persönlicheZiele", "affektivitäten",
             "klassen", "klassen_fähigkeiten", "vorteile", "nachteile", "talente",
             "attribute", "fertigkeiten","gruppen", "spezialfertigkeiten", "wissensfertigkeiten", "gfs_fähigkeiten",
             "items", "nahkampfwaffen", "munition", "fernkampfwaffen", "magischeAusrüstung", "rituale_runen", "rüstungen", "technik", "fahrzeuge", "einbauten", "zauber", "begleiter", "engelsroboter",
@@ -254,10 +254,6 @@ class CharacterForm(forms.ModelForm):
                     Fieldset(
                         "Engelsroboter",
                         Formset("engelsroboter"),
-                    ),
-                    Fieldset(
-                        "Sonstiges",
-                        "sonstige_items",
                     ),
                 ),
                 css_class="mb-4"

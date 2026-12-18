@@ -214,7 +214,7 @@ class CharakterAdmin(admin.ModelAdmin):
         ('Kampagne', {'fields': ["ep", 'ep_stufe', 'ep_stufe_in_progress', "skilltree_stufe", "processing_notes"]}),
         ('Währungen', {'fields': ['ap', 'fp', 'fg', 'sp', "sp_fix", 'ip', 'tp', 'spF_wF', 'wp', 'zauber_upgrade_points', 'konzentration', "konzentration_fix", "prestige", "verzehr", "glück", "sanität"]}),
         ('Bewegungsraten', {'fields': ['speed_laufen_bonus', 'speed_schwimmen_bonus', 'speed_fliegen_bonus', 'speed_astral_bonus']}),
-        ('Geschreibsel', {'fields': ['notizen', 'persönlicheZiele', 'sonstige_items']}),
+        ('Geschreibsel', {'fields': ['notizen', 'persönlicheZiele']}),
     ]
 
     inlines = [

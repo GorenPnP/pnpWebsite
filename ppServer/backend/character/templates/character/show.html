@@ -319,13 +319,6 @@
                 </form>
                 <small class="d-block">oder <a href="{% url 'shop:index' %}" class="text-white">zum Shop</a></small>
             </div>
-                
-            {% if inventory__random_items %}
-            <div style="background: rgba(255, 255, 255, .15)" class="p-2 mt-5">
-                <h3 class="fs-5 mb-3 d-flex justify-content-between"><label for="ramsch-form">mein Ramsch</label><small class="fst-italic"> Bitte in Format oben umtragen!</small></h3>
-                {{ inventory__random_items }}
-                </div>
-            {% endif %}
         </section>
         {% if zauber %}
         <section id="zauber">

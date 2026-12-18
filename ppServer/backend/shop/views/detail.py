@@ -164,11 +164,12 @@ class DetailView(VerifiedAccountMixin, HeaderMixin, DetailView):
 
 
         # check #zauber von char
-        max_num = char.max_num_zauber()
-        curr_num = char.relzauber_set.count()
-        if max_num < curr_num + amount:
-            messages.error(self.request, f"Du kannst nur noch {max_num - curr_num} neue Zauber kaufen.")
-            return render(self.request, self.template_name, self.get_context_data(form=form))
+        if self.model == Zauber:
+            max_num = char.max_num_zauber()
+            curr_num = char.relzauber_set.count()
+            if max_num < curr_num + amount:
+                messages.error(self.request, f"Du kannst nur noch {max_num - curr_num} neue Zauber kaufen.")
+                return render(self.request, self.template_name, self.get_context_data(form=form))
 
 
         # pay

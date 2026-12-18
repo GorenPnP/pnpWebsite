@@ -122,6 +122,12 @@ class ListFilterMixin(FilterMixin):
     def get_filterset_extra_fields(self) -> Dict[str, Filter]:
         extra = self.filterset_extra_fields or {}
 
+        try:
+            field_choices = self.model._meta.get_field("kategorie").choices
+            if len(field_choices):
+                extra = {**extra, "kategorie": ChoiceFilter(field_name="kategorie", choices=field_choices)}
+        except: pass
+
         fields = [*self.filterset_fields.keys(), *set([k.split("__")[0] for k in extra.keys()])]
         field_dict = {field: ("Preis" if field == "curr_price" else field.replace("_", " ").title()) for field in fields}
 
@@ -336,6 +342,6 @@ class DiscountView(VerifiedAccountMixin, HeaderMixin, MixedListFilterMixin, Base
         fields = ["discount", *self.filterset_fields.keys(), *set([k.split("__")[0] for k in extra.keys()])]
         field_dict = {field: ("Preis" if field == "curr_price" else field.replace("_", " ").title()) for field in fields}
 
-        fields = super().get_filterset_extra_fields()
+        fields = {k: v for k, v in super().get_filterset_extra_fields().items() if k != "kategorie"}
         fields["o"] = OrderingFilter(fields=field_dict)
         return fields

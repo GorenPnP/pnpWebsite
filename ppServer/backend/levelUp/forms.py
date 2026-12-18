@@ -29,7 +29,6 @@ class PersonalForm(forms.ModelForm):
             "augenfarbe",
 
             "persönlicheZiele",
-            "sonstige_items",
             "notizen"
         ]
 
@@ -69,7 +68,6 @@ class PersonalForm(forms.ModelForm):
             ),
             Fieldset("Ziele & Zukunft",
                 "persönlicheZiele",
-                "sonstige_items",
                 "notizen"
             )
         )

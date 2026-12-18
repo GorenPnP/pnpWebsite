@@ -569,7 +569,7 @@ class CharakterExporter:
         ROW = self._render_shop(wb, werte_ws, ROW+1)
 
         # Notizen
-        notizen = [self.char.sonstige_items, self.char.notizen]
+        notizen = [self.char.notizen]
         if self.char.no_MA_MG:
             notizen.append(f"Verzichtet für immer auf Magie und Managetik.")
         elif self.char.no_MA:
