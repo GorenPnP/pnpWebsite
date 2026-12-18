@@ -160,11 +160,12 @@ class DetailView(VerifiedAccountMixin, HeaderMixin, DetailView):
         # prepare relevant fields
         char = form.cleaned_data["char"]
         amount = form.cleaned_data["amount"]
+        notizen = form.cleaned_data["notizen"]
 
 
         # check #zauber von char
         max_num = char.max_num_zauber()
-        curr_num = char.relzauber.count()
+        curr_num = char.relzauber_set.count()
         if max_num < curr_num + amount:
             messages.error(self.request, f"Du kannst nur noch {max_num - curr_num} neue Zauber kaufen.")
             return render(self.request, self.template_name, self.get_context_data(form=form))
@@ -177,7 +178,7 @@ class DetailView(VerifiedAccountMixin, HeaderMixin, DetailView):
 
         # add item to char
         RelShopModel = apps.get_model("character", f"rel{self.model._meta.model_name}")
-        RelShopModel.objects.bulk_create([RelShopModel(char=char, item=self.object) for _ in range(amount)])
+        RelShopModel.objects.bulk_create([RelShopModel(char=char, item=self.object, notizen=notizen) for _ in range(amount)])
 
         # log
         logShop(self.request.spieler, char, {

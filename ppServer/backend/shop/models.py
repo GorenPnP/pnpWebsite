@@ -257,7 +257,7 @@ class BaseShop(models.Model):
                 curr_price = Case(
                     # use None when price is None
                     When(price=None, then=None), default=
-                    Cast((F("price") * (100 - F("discount")) / 100.0) + .5, output_field=IntegerField())
+                    Cast((F("price") * (100.0 - F("discount")) / 100.0), output_field=IntegerField())
                 ),
             )
 
