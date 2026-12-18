@@ -22,7 +22,7 @@ def _get_auswertung_formsets(char, data=None):
         RelUpgrade = getattr(model, f"relupgrade{model._meta.model_name}_set").rel.related_model
 
         # create missing RelUpgrade entries for char
-        missing_items = model.objects.filter(Q(**{f"rel{model._meta.model_name}__char": char}) & ~Q(pk__in=RelUpgrade.objects.filter(char=char).values_list("item__pk", flat=True)))[:]
+        missing_items = model.objects.filter(Q(**{f"rel{model._meta.model_name}__char": char}) & ~Q(pk__in=RelUpgrade.objects.filter(char=char).values_list("item__pk", flat=True))).distinct()[:]
         if len(missing_items):
             RelUpgrade.objects.bulk_create([RelUpgrade(char=char, item=i) for i in missing_items])
 
