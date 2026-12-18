@@ -1,6 +1,10 @@
 {% extends 'base/headed_main.html' %}
 {% load levelUp.resources %}
 
+{% block extra-head %}
+<style>#after-header { overflow-x: hidden; }</style>
+{% endblock %}
+
 {% block asides %}{{ block.super }}
     {% resources title="Übersicht" %}
     <ul>
