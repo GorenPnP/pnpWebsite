@@ -230,6 +230,11 @@ class MixedListFilterMixin(ListFilterMixin):
 
         def sort_key(obj):
             val = getattr(obj, field, None)
+
+            try:
+                if val and obj._meta.get_field(field).is_relation: val = val.__str__()
+            except: pass
+
             return (val is None, val if val is not None else "")  # returns a tuple that is evaluated from left to right. Only continues when the values are the same -> "" only compared against ""
 
         return sorted(objects, key=sort_key, reverse=reverse)
@@ -332,6 +337,11 @@ class DiscountView(VerifiedAccountMixin, HeaderMixin, MixedListFilterMixin, Base
     def get_plus_url(self):
         return None     # ignore preset with self.model
 
+    def set_ordering(self):
+        ''' set self.ordering according to the filter data in request.GET '''
+
+        self.ordering = self.request.GET.get("o") or "-discount"
+
     def get_filters(self):
         # filter items on sale
         return {**super().get_filters(), "discount__gt": 0}
@@ -339,9 +349,9 @@ class DiscountView(VerifiedAccountMixin, HeaderMixin, MixedListFilterMixin, Base
     def get_filterset_extra_fields(self) -> Dict[str, Filter]:
         extra = self.filterset_extra_fields or {}
 
-        fields = ["discount", *self.filterset_fields.keys(), *set([k.split("__")[0] for k in extra.keys()])]
-        field_dict = {field: ("Preis" if field == "curr_price" else field.replace("_", " ").title()) for field in fields}
+        field_names = ["discount", *self.filterset_fields.keys(), *set([k.split("__")[0] for k in extra.keys()])]
+        field_labels = {field: ("Preis" if field == "curr_price" else field.replace("_", " ").title()) for field in field_names}
 
         fields = {k: v for k, v in super().get_filterset_extra_fields().items() if k != "kategorie"}
-        fields["o"] = OrderingFilter(fields=field_dict)
+        fields["o"] = OrderingFilter(fields=field_names, field_labels=field_labels)
         return fields
