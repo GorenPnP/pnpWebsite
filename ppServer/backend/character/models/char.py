@@ -97,6 +97,7 @@ class Charakter(models.Model):
     physischer_widerstand_bonus = models.SmallIntegerField(default=0)
     physischer_widerstand_bonus_str = models.CharField(max_length=128, default="", null=False, blank=True)
     astrale_reaktion_bonus = models.SmallIntegerField(default=0)
+    astraler_widerstand_bonus = models.SmallIntegerField(default=0)
     astraler_widerstand_bonus_str = models.CharField(max_length=128, default="", null=False, blank=True)
     manaoverflow_bonus = models.SmallIntegerField(default=0)
     nat_regeneration_bonus = models.SmallIntegerField(default=0)
@@ -206,7 +207,7 @@ class Charakter(models.Model):
     @property
     def astraler_widerstand(self) -> tuple[int, str]:
         return (
-            self.relattribut_set.get(attribut__titel="WK").aktuell(),
+            self.relattribut_set.get(attribut__titel="WK").aktuell() + (self.astraler_widerstand_bonus or 0),
             self.astraler_widerstand_bonus_str or ''
         )
     
