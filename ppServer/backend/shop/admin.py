@@ -40,6 +40,7 @@ class BaseAdmin(admin.ModelAdmin):
     search_fields = ['name', "beschreibung__contains"]
     exclude = ['slots', 'possible_upgrades', 'discounts']
     list_editable = ["has_implementation", "beschreibung", "frei_editierbar"]
+    list_display_links = ["name"]
 
     def get_queryset(self, request):
         try:
@@ -62,6 +63,9 @@ class BaseAdmin(admin.ModelAdmin):
     def impossible_upgrades(self, obj):
         return format_html(f"<b style='background: red; padding: .5em 1em; color: white'>{obj.impossible_upgrades}") if obj.impossible_upgrades else self.get_empty_value_display()
 
+    def _icon(self, obj):
+        return format_html(f'<img src="{obj.icon.url}" style="max-width: 32px; max-height:32px;" loading="lazy" />') if obj.icon else self.get_empty_value_display()
+
     def get_readonly_fields(self, request: HttpRequest, obj = ...):
         # spielleitung
         if request.user.has_perm(CustomPermission.SPIELLEITUNG.value):
@@ -81,12 +85,12 @@ class BaseAdmin(admin.ModelAdmin):
 ################### ShopAdmins #######################
 
 class ItemAdmin(BaseAdmin):
-    list_display = ('name', 'beschreibung', 'impossible_upgrades', "ab_stufe", 'price', 'kategorie', 'frei_editierbar', "has_implementation")
+    list_display = ('_icon', 'name', 'beschreibung', 'impossible_upgrades', "ab_stufe", 'price', 'kategorie', 'frei_editierbar', "has_implementation")
     # list_filter = ['kategorie', "frei_editierbar"]
 
 
 class NahkampfwaffeAdmin(BaseAdmin):
-    list_display = ('name', 'beschreibung', 'impossible_upgrades', "ab_stufe", "reichweite", "wirkbereich", "händigkeit", "fertigkeit", "schaden", 'dk', 'schadensart', 'price', 'kategorie', 'frei_editierbar', "has_implementation")
+    list_display = ('_icon', 'name', 'beschreibung', 'impossible_upgrades', "ab_stufe", "reichweite", "wirkbereich", "händigkeit", "fertigkeit", "schaden", 'dk', 'schadensart', 'price', 'kategorie', 'frei_editierbar', "has_implementation")
     # list_filter = ['kategorie', 'schaden', 'dk', 'schadensart', 'händigkeit', "frei_editierbar"]
     list_editable = BaseAdmin.list_editable + ["schaden", "reichweite", "wirkbereich", "händigkeit", "fertigkeit", 'kategorie']
 
@@ -94,14 +98,14 @@ class NahkampfwaffeAdmin(BaseAdmin):
 
 
 class MunitionAdmin(BaseAdmin):
-    list_display = ('name', 'beschreibung', 'impossible_upgrades', "ab_stufe", 'schaden', 'schadensart', 'wirkbereich', 'price', 'frei_editierbar', "has_implementation")
+    list_display = ('_icon', 'name', 'beschreibung', 'impossible_upgrades', "ab_stufe", 'schaden', 'schadensart', 'wirkbereich', 'price', 'frei_editierbar', "has_implementation")
     # list_filter = ['schaden', 'schuss', "frei_editierbar"]
     list_editable = BaseAdmin.list_editable + ['schaden', 'wirkbereich']
 
 
 class FernkampfwaffeAdmin(BaseAdmin):
     exclude = BaseAdmin.exclude + ['munition']
-    list_display = ('name', 'beschreibung', 'impossible_upgrades', "ab_stufe", 'schuss', 'munition_', 'feuerrate', "reichweite", "händigkeit", 'dk', 'präzision', 'price',
+    list_display = ('_icon', 'name', 'beschreibung', 'impossible_upgrades', "ab_stufe", 'schuss', 'munition_', 'feuerrate', "reichweite", "händigkeit", 'dk', 'präzision', 'price',
                     'kategorie', 'fertigkeit', 'frei_editierbar', "has_implementation")
     # list_filter = ['kategorie', 'dk', 'präzision', 'fertigkeit__titel', "frei_editierbar"]
     list_editable = BaseAdmin.list_editable + ['feuerrate', "reichweite", "händigkeit",]
@@ -115,12 +119,12 @@ class FernkampfwaffeAdmin(BaseAdmin):
         return ", ".join([m.__str__() for m in obj.munition.all()])
 
 class Magische_AusrüstungAdmin(BaseAdmin):
-    list_display = ('name', 'beschreibung', 'impossible_upgrades', "ab_stufe", 'price', 'kategorie', 'frei_editierbar', "has_implementation")
+    list_display = ('_icon', 'name', 'beschreibung', 'impossible_upgrades', "ab_stufe", 'price', 'kategorie', 'frei_editierbar', "has_implementation")
     # list_filter = ['kategorie', "frei_editierbar"]
 
 
 class Ritual_RuneAdmin(BaseAdmin):
-    list_display = ('name', 'beschreibung', 'impossible_upgrades', "ab_stufe", "schaden", "schadensart", "wirkbereich", "manaverbrauch", 'price', 'kategorie', 'frei_editierbar', "has_implementation")
+    list_display = ('_icon', 'name', 'beschreibung', 'impossible_upgrades', "ab_stufe", "schaden", "schadensart", "wirkbereich", "manaverbrauch", 'price', 'kategorie', 'frei_editierbar', "has_implementation")
     # list_filter = ['kategorie', "frei_editierbar"]
     list_editable = BaseAdmin.list_editable + ["schaden", "schadensart", "wirkbereich", "manaverbrauch"]
 
@@ -128,7 +132,7 @@ class Ritual_RuneAdmin(BaseAdmin):
 
 
 class RüstungAdmin(BaseAdmin):
-    list_display = ('name', 'beschreibung', 'impossible_upgrades', "ab_stufe", 'damage_speciality', 'kategorie', 'schutz', 'haltbarkeit', 'price', 'frei_editierbar', "has_implementation")
+    list_display = ('_icon', 'name', 'beschreibung', 'impossible_upgrades', "ab_stufe", 'damage_speciality', 'kategorie', 'schutz', 'haltbarkeit', 'price', 'frei_editierbar', "has_implementation")
     # list_filter = ['schutz', 'haltbarkeit', "frei_editierbar"]
     list_editable = BaseAdmin.list_editable + ['damage_speciality', 'kategorie']
 
@@ -136,27 +140,27 @@ class RüstungAdmin(BaseAdmin):
 
 
 class TechnikAdmin(BaseAdmin):
-    list_display = ('name', 'beschreibung', 'impossible_upgrades', "ab_stufe", 'kategorie', 'price',
+    list_display = ('_icon', 'name', 'beschreibung', 'impossible_upgrades', "ab_stufe", 'kategorie', 'price',
                     'frei_editierbar', "has_implementation")
     # list_filter = ['kategorie', "frei_editierbar"]
 
 
 class FahrzeugAdmin(BaseAdmin):
-    list_display = ('name', 'beschreibung', 'impossible_upgrades', "ab_stufe", 'geschwindigkeit', 'hp', 'erfolge',
+    list_display = ('_icon', 'name', 'beschreibung', 'impossible_upgrades', "ab_stufe", 'geschwindigkeit', 'hp', 'erfolge',
                     'price', 'kategorie', 'frei_editierbar', "has_implementation")
     # list_filter = ['kategorie', 'geschwindigkeit', 'hp', 'erfolge', "frei_editierbar"]
     list_editable = BaseAdmin.list_editable + ["kategorie"]
 
 
 class EinbauteAdmin(BaseAdmin):
-    list_display = ('name', 'beschreibung', 'impossible_upgrades', "ab_stufe", 'manifestverlust', 'price', 'kategorie', 'frei_editierbar', "has_implementation")
+    list_display = ('_icon', 'name', 'beschreibung', 'impossible_upgrades', "ab_stufe", 'manifestverlust', 'price', 'kategorie', 'frei_editierbar', "has_implementation")
     # list_filter = ['kategorie', 'manifestverlust', "frei_editierbar"]
 
     inlines = [get_SlotInLine(SlotEinbaute), get_InLine(Einbaute.possible_upgrades.through)]
 
 
 class ZauberAdmin(BaseAdmin):
-    list_display = ('name', 'beschreibung', 'impossible_upgrades', "ab_stufe", "schaden", "wirkbereich", "wirkdauer", 'astralschaden', 'manaverbrauch', "verteidigung", 'schadensart', 'price',
+    list_display = ('_icon', 'name', 'beschreibung', 'impossible_upgrades', "ab_stufe", "schaden", "wirkbereich", "wirkdauer", 'astralschaden', 'manaverbrauch', "verteidigung", 'schadensart', 'price',
                     'kategorie', 'frei_editierbar', "has_implementation")
     # list_filter = ['kategorie', 'astralschaden', 'manaverbrauch', "verteidigung", 'schadensart', "frei_editierbar"]
     list_editable = BaseAdmin.list_editable + ["schaden", "wirkbereich", "wirkdauer"]
@@ -165,7 +169,7 @@ class ZauberAdmin(BaseAdmin):
 
 
 class AlchemieAdmin(BaseAdmin):
-    list_display = ('name', 'beschreibung', 'impossible_upgrades', "ab_stufe", 'price', 'kategorie', 'frei_editierbar', "has_implementation")
+    list_display = ('_icon', 'name', 'beschreibung', 'impossible_upgrades', "ab_stufe", 'price', 'kategorie', 'frei_editierbar', "has_implementation")
     # list_filter = ['kategorie', "frei_editierbar"]
 
 
@@ -194,7 +198,7 @@ class TinkerAdmin(BaseAdmin):
 
 
 class BegleiterAdmin(BaseAdmin):
-    list_display = ('name', 'beschreibung', 'impossible_upgrades', "ab_stufe", "hp", "physische_reaktion", "astrale_reaktion", "astraler_widerstand", "physischer_widerstand", 'price', 'frei_editierbar', "has_implementation")
+    list_display = ('_icon', 'name', 'beschreibung', 'impossible_upgrades', "ab_stufe", "hp", "physische_reaktion", "astrale_reaktion", "astraler_widerstand", "physischer_widerstand", 'price', 'frei_editierbar', "has_implementation")
     # list_filter = ["frei_editierbar"]
     list_editable = BaseAdmin.list_editable + ["hp", "physische_reaktion", "astrale_reaktion", "astraler_widerstand", "physischer_widerstand"]
 
@@ -202,7 +206,7 @@ class BegleiterAdmin(BaseAdmin):
 
 
 class EngelsroboterAdmin(BaseAdmin):
-    list_display = ('name', 'beschreibung', 'impossible_upgrades', "ab_stufe", "hp", "physische_reaktion", "astrale_reaktion", "astraler_widerstand", "physischer_widerstand", 'ST', 'UM', 'MA', 'IN', 'price', 'frei_editierbar', "has_implementation")
+    list_display = ('_icon', 'name', 'beschreibung', 'impossible_upgrades', "ab_stufe", "hp", "physische_reaktion", "astrale_reaktion", "astraler_widerstand", "physischer_widerstand", 'ST', 'UM', 'MA', 'IN', 'price', 'frei_editierbar', "has_implementation")
     # list_filter = ["frei_editierbar"]
     list_editable = BaseAdmin.list_editable + ["hp", "physische_reaktion", "astrale_reaktion", "astraler_widerstand", "physischer_widerstand"]
 
