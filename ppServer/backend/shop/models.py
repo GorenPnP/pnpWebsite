@@ -296,12 +296,6 @@ class BaseShop(models.Model):
     def getIconUrl(self):
         return self.icon.url if self.icon else "/static/res/img/goren_logo.png"
 
-    @staticmethod
-    def getShopDisplayFields():
-        return [
-            "name", "beschreibung", "icon", "ab_stufe", "price",
-        ]
-
 
 class Item(BaseShop):
     class Meta:
@@ -311,10 +305,6 @@ class Item(BaseShop):
         ordering = ['name']
 
     kategorie = models.CharField(choices=enums.item_enum, max_length=2, default=enums.item_enum[0][0])
-
-    @staticmethod
-    def getShopDisplayFields():
-        return super(Item, Item).getShopDisplayFields() + ["kategorie"]
 
 
 class Nahkampfwaffe(BaseShop):
@@ -338,10 +328,6 @@ class Nahkampfwaffe(BaseShop):
 
     kategorie = models.CharField(choices=enums.nahkampfwaffe_enum, max_length=2, default=enums.nahkampfwaffe_enum[0][0])
 
-    @staticmethod
-    def getShopDisplayFields():
-        return super(Nahkampfwaffe, Nahkampfwaffe).getShopDisplayFields() + ["dk", "schaden", "schadensart", "fertigkeit", "kategorie"]
-
 
 class Munition(BaseShop):
     class Meta:
@@ -356,10 +342,6 @@ class Munition(BaseShop):
 
     def __str__(self):
         return f"{self.name} ({self.schaden or '0'} {self.get_schadensart_display()})"
-
-    @staticmethod
-    def getShopDisplayFields():
-        return super(Munition, Munition).getShopDisplayFields() + ['schaden', 'schadensart', 'wirkbereich']
 
 
 class Fernkampfwaffe(BaseShop):
@@ -396,10 +378,6 @@ class Fernkampfwaffe(BaseShop):
             )
     objects = SchadenQuerySet().as_manager()
 
-    @staticmethod
-    def getShopDisplayFields():
-        return super(Fernkampfwaffe, Fernkampfwaffe).getShopDisplayFields() + ["fertigkeit", "dk", "präzision", "kategorie", "munition"]
-
 
 class Magische_Ausrüstung(BaseShop):
     class Meta:
@@ -410,9 +388,6 @@ class Magische_Ausrüstung(BaseShop):
 
     kategorie = models.CharField(choices=enums.magische_Ausrüstung_enum, max_length=2, default=enums.magische_Ausrüstung_enum[0][0])
 
-    @staticmethod
-    def getShopDisplayFields():
-        return super(Magische_Ausrüstung, Magische_Ausrüstung).getShopDisplayFields() + ["kategorie"]
 
 class Ritual_Rune(BaseShop):
     class Meta:
@@ -432,10 +407,6 @@ class Ritual_Rune(BaseShop):
 
     kategorie = models.CharField(choices=enums.ritual_enum, max_length=2, default=enums.ritual_enum[0][0])
 
-    @staticmethod
-    def getShopDisplayFields():
-        return super(Ritual_Rune, Ritual_Rune).getShopDisplayFields() + ["kategorie"]
-
 
 class Rüstung(BaseShop):
     class Meta:
@@ -453,10 +424,6 @@ class Rüstung(BaseShop):
 
     kategorie = models.CharField(choices=enums.ruestung_enum, max_length=2, default=enums.ruestung_enum[0][0])
 
-    @staticmethod
-    def getShopDisplayFields():
-        return super(Rüstung, Rüstung).getShopDisplayFields() + ["schutz", "haltbarkeit"]
-
 
 class Technik(BaseShop):
     class Meta:
@@ -467,9 +434,6 @@ class Technik(BaseShop):
 
     kategorie = models.CharField(choices=enums.technik_enum, max_length=2, default=enums.technik_enum[0][0])
 
-    @staticmethod
-    def getShopDisplayFields():
-        return super(Technik, Technik).getShopDisplayFields() + ["kategorie"]
 
 class Fahrzeug(BaseShop):
     class Meta:
@@ -483,10 +447,6 @@ class Fahrzeug(BaseShop):
     erfolge = models.PositiveIntegerField(default=0, blank=True, null=True)
 
     kategorie = models.CharField(choices=enums.fahrzeuge_enum, max_length=2, default=enums.fahrzeuge_enum[0][0])
-
-    @staticmethod
-    def getShopDisplayFields():
-        return super(Fahrzeug, Fahrzeug).getShopDisplayFields() + ["geschwindigkeit", "hp", "erfolge", "kategorie"]
 
 
 class Einbaute(BaseShop):
@@ -502,10 +462,6 @@ class Einbaute(BaseShop):
     possible_upgrades = models.ManyToManyField(Upgrade)
 
     kategorie = models.CharField(choices=enums.einbaute_enum, max_length=2, default=enums.einbaute_enum[0][0])
-
-    @staticmethod
-    def getShopDisplayFields():
-        return super(Einbaute, Einbaute).getShopDisplayFields() + ["manifestverlust", "kategorie"]
 
 
 class Zauber(BaseShop):
@@ -529,10 +485,6 @@ class Zauber(BaseShop):
 
     kategorie = models.CharField(choices=enums.zauber_enum, max_length=2, null=True, blank=True)
 
-    @staticmethod
-    def getShopDisplayFields():
-        return super(Zauber, Zauber).getShopDisplayFields() + ["astralschaden", "manaverbrauch", "verteidigung", "schadensart", "kategorie"]
-
 
 class Alchemie(BaseShop):
     class Meta:
@@ -542,10 +494,6 @@ class Alchemie(BaseShop):
         ordering = ['name']
 
     kategorie = models.CharField(choices=enums.alchemie_enum, max_length=2, default=enums.alchemie_enum[0][0])
-
-    @staticmethod
-    def getShopDisplayFields():
-        return super(Alchemie, Alchemie).getShopDisplayFields() + ["kategorie"]
 
 
 class Tinker(BaseShop):
@@ -561,10 +509,6 @@ class Tinker(BaseShop):
     minecraft_mod_id = models.CharField(max_length=512, null=True, blank=True)
     wooble_buy_price = models.FloatField(default=1.0)
     wooble_sell_price = models.FloatField(default=1.0)
-
-    @staticmethod
-    def getShopDisplayFields():
-        return super(Tinker, Tinker).getShopDisplayFields() + ["werte", "kategorie"]
 
     @staticmethod
     def getIdOdMod():
@@ -611,7 +555,3 @@ class Engelsroboter(BaseShop):
     astrale_reaktion = models.CharField(max_length=64, default='')
     astraler_widerstand = models.CharField(max_length=64, default='')
     physischer_widerstand = models.CharField(max_length=64, default='')
-
-    @staticmethod
-    def getShopDisplayFields():
-        return super(Engelsroboter, Engelsroboter).getShopDisplayFields() + ["ST", "UM", "MA", "IN"]

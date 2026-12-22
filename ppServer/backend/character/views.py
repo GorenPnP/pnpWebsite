@@ -113,6 +113,7 @@ class ShowView(VerifiedAccountMixin, DetailView):
 
         # get detail_url
         detail_url = reverse("character:relitem_upgrade_detail", args=[model, 0]).replace('0', '')
+        use_sell_multiple_url = reverse('character:remove_items', args=[model])
 
         # form queryset
         qs = model.objects.select_related("char").filter(char=char)\
@@ -121,6 +122,7 @@ class ShowView(VerifiedAccountMixin, DetailView):
                 model_name = Value(model_name),
                 model_verbose_name = Value(apps.get_model("shop", model_name)._meta.verbose_name if model != RelRamsch else "Ramsch"),
                 detail_url = Concat(Value(detail_url), F("pk"), output_field=CharField()),
+                use_sell_multiple_url = Value(use_sell_multiple_url, output_field=CharField()),
             )
         if model_name in [m._meta.model_name for m in shopmodel_upgrade_list]:
             qs = qs.annotate(
@@ -823,6 +825,18 @@ def remove_sp(request, pk):
 
     messages.success(request, f"1 SP ausgegeben")
     return redirect(reverse("character:show", args=[pk]))
+
+
+@require_POST
+@verified_account
+def remove_relshops(request, rel_model: type[RelShop]):
+    char = None
+
+    for pk in request.POST.getlist("rel_pk", []):
+        if not char: char = get_object_or_404(rel_model.objects.select_related("char"), pk=pk).char
+        remove_relshop(request, rel_model, pk)
+    return redirect(reverse("character:show", args=[char.pk])) if char else redirect("character:index")
+
 
 
 @require_POST

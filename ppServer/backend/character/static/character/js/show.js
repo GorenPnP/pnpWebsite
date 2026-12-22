@@ -66,3 +66,9 @@ document.querySelector(".aside--story .story-note-form")?.addEventListener("rese
     init_current_story();
     axios.post(this.action, new FormData(this));
 });
+
+document.querySelectorAll("form.rm-relitems-form").forEach(form => form.addEventListener("change", function(e) {
+    const disabled = ![...form.rel_pk].filter(pk => pk.checked).length
+    form.use.disabled = disabled;
+    form.sell.disabled = disabled;
+}));
