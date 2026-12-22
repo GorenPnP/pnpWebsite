@@ -75,7 +75,6 @@ class RelTechnik(RelShop):
         verbose_name_plural = "Technik"
 
     item = models.ForeignKey(Technik, on_delete=models.CASCADE)
-    selbst_eingebaut = models.BooleanField(default=False)
 
 
 class RelFahrzeug(RelShop):

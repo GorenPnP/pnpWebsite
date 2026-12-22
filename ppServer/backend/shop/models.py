@@ -324,8 +324,6 @@ class Nahkampfwaffe(BaseShop):
 
         ordering = ['name']
 
-    bs = models.CharField(max_length=20, default=0)
-    zs = models.CharField(max_length=20, default=0)
     schaden = models.CharField(max_length=64, default=0)
     dk = models.PositiveIntegerField(default=0, blank=True, null=True)
     schadensart = models.CharField(max_length=1, choices=enums.schadensart_enum, null=True, blank=True)
@@ -342,7 +340,7 @@ class Nahkampfwaffe(BaseShop):
 
     @staticmethod
     def getShopDisplayFields():
-        return super(Nahkampfwaffe, Nahkampfwaffe).getShopDisplayFields() + ["bs", "zs", "dk", "schadensart", "fertigkeit", "kategorie"]
+        return super(Nahkampfwaffe, Nahkampfwaffe).getShopDisplayFields() + ["dk", "schaden", "schadensart", "fertigkeit", "kategorie"]
 
 
 class Munition(BaseShop):
@@ -352,18 +350,16 @@ class Munition(BaseShop):
 
         ordering = ['name']
 
-    bs = models.CharField(max_length=20, default='')
-    zs = models.CharField(max_length=20, default='')
     schaden = models.CharField(max_length=64, default=0)
     schadensart = models.CharField(max_length=1, choices=enums.schadensart_enum, null=True, blank=True)
     wirkbereich = models.TextField(default='', blank=True)
 
     def __str__(self):
-        return f"{self.name} ({self.schaden if self.schaden and self.schaden != '0' else f'{self.bs}|{self.zs}'} {self.get_schadensart_display()})"
+        return f"{self.name} ({self.schaden or '0'} {self.get_schadensart_display()})"
 
     @staticmethod
     def getShopDisplayFields():
-        return super(Munition, Munition).getShopDisplayFields() + ['bs', 'zs', 'schadensart', 'wirkbereich']
+        return super(Munition, Munition).getShopDisplayFields() + ['schaden', 'schadensart', 'wirkbereich']
 
 
 class Fernkampfwaffe(BaseShop):

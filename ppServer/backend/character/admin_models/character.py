@@ -236,7 +236,7 @@ class CharakterAdmin(admin.ModelAdmin):
         get_RelShopInLine(RelMagische_Ausrüstung, ["item", "notizen"]),
         get_RelShopInLine(RelRitual_Rune, ["item", "notizen"]),
         get_RelShopInLine(RelRüstung),
-        get_RelShopInLine(RelTechnik, ["item", "notizen", "selbst_eingebaut"]),
+        get_RelShopInLine(RelTechnik, ["item", "notizen"]),
         get_RelShopInLine(RelFahrzeug),
         get_RelShopInLine(RelEinbaute, ["item", "notizen"]),
         get_RelShopInLine(RelZauber, ["item", "notizen"]),

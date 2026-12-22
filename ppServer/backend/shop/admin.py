@@ -86,16 +86,16 @@ class ItemAdmin(BaseAdmin):
 
 
 class NahkampfwaffeAdmin(BaseAdmin):
-    list_display = ('name', 'beschreibung', 'impossible_upgrades', "ab_stufe", "reichweite", "wirkbereich", "händigkeit", "fertigkeit", "schaden", 'bs', 'zs', 'dk', 'schadensart', 'price', 'kategorie', 'frei_editierbar', "has_implementation")
-    # list_filter = ['kategorie', 'bs', 'zs', 'dk', 'schadensart', 'händigkeit', "frei_editierbar"]
+    list_display = ('name', 'beschreibung', 'impossible_upgrades', "ab_stufe", "reichweite", "wirkbereich", "händigkeit", "fertigkeit", "schaden", 'dk', 'schadensart', 'price', 'kategorie', 'frei_editierbar', "has_implementation")
+    # list_filter = ['kategorie', 'schaden', 'dk', 'schadensart', 'händigkeit', "frei_editierbar"]
     list_editable = BaseAdmin.list_editable + ["schaden", "reichweite", "wirkbereich", "händigkeit", "fertigkeit", 'kategorie']
 
     inlines = [get_SlotInLine(SlotNahkampfwaffe), get_InLine(Nahkampfwaffe.possible_upgrades.through)]
 
 
 class MunitionAdmin(BaseAdmin):
-    list_display = ('name', 'beschreibung', 'impossible_upgrades', "ab_stufe", 'bs', 'zs', 'schaden', 'schadensart', 'wirkbereich', 'price', 'frei_editierbar', "has_implementation")
-    # list_filter = ['schuss', "frei_editierbar"]
+    list_display = ('name', 'beschreibung', 'impossible_upgrades', "ab_stufe", 'schaden', 'schadensart', 'wirkbereich', 'price', 'frei_editierbar', "has_implementation")
+    # list_filter = ['schaden', 'schuss', "frei_editierbar"]
     list_editable = BaseAdmin.list_editable + ['schaden', 'wirkbereich']
 
 
