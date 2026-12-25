@@ -224,6 +224,9 @@ class Upgrade(models.Model):
     def __str__(self):
         return f"{self.name} #{self.tag.name} ({self.price} Dr.)"
 
+    def sell_price(self) -> int:
+        return int(self.price * .4)
+
 
 ################ Base Shop ####################
 
@@ -295,6 +298,9 @@ class BaseShop(models.Model):
 
     def getIconUrl(self):
         return self.icon.url if self.icon else "/static/res/img/goren_logo.png"
+
+    def sell_price(self) -> int or None:
+        return int(self.curr_price * .4) if self.curr_price is not None else None
 
 
 class Item(BaseShop):

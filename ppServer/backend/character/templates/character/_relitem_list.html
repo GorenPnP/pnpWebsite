@@ -28,7 +28,7 @@
                             <form class="rm-relitems-form" action="{{ first_rel.use_sell_multiple_url }}" method="post">
                                 {% csrf_token %}
                                 <button name="use" type="submit" disabled class="btn btn-sm btn-danger">verbrauchen</button>
-                                {% if first_rel.item.price %}<button name="sell" type="submit" disabled class="btn btn-sm btn-warning ms-2">verkaufen</button>{% endif %}
+                                {% if first_rel.sell_price %}<button name="sell" type="submit" disabled class="btn btn-sm btn-warning ms-2">verkaufen (je {{ first_rel.sell_price }} Dr.)</button>{% endif %}
 
                             <ol class="list-group list-group-flush">
                                 {% for rel in relitem.list %}

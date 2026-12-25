@@ -299,7 +299,7 @@
         <form method="post" action="{{ rm_item_url }}">
             <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}" />
             <button type="submit" class="btn btn-sm btn-danger" name="use">verbrauchen</button>
-            {% if object.price %}<button type="submit" class="btn btn-sm btn-warning ms-2" name="sell">verkaufen ({{ sell_price }} Dr.)</button>{% endif %}
+            {% if object.sell_price %}<button type="submit" class="btn btn-sm btn-warning ms-2" name="sell">verkaufen ({{ object.sell_price }} Dr.)</button>{% endif %}
         </form>
     </footer>
 </div>

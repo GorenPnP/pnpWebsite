@@ -1,9 +1,9 @@
 from datetime import date
 
 from django.apps import apps
-from django.core.validators import MaxValueValidator
 from django.db import models
 from django.forms import ValidationError
+from django.shortcuts import get_object_or_404
 
 from shop.models import *
 
@@ -17,8 +17,28 @@ class RelShop(models.Model):
     char = models.ForeignKey("character.Charakter", on_delete=models.CASCADE)
     notizen = models.CharField(max_length=50, blank=True, default='')
 
+    class PreloadManager(models.Manager):
+        def get_queryset(self) -> QuerySet:
+            """ adds some fields """
+
+            if self.model == RelRamsch: return super().get_queryset()
+
+            ShopModel = self.model.item.field.related_model
+            return super().get_queryset().select_related("item__firma").annotate(
+                curr_price = Coalesce(Subquery(ShopModel.objects.filter(pk=OuterRef("item__pk")).annotate_price().values("curr_price")[:1]), Value(None)),
+            )
+    objects = PreloadManager()
+
     def __str__(self):
-        return self.item.__str__()
+        return f"{self.item} {self.get_location_display()} {self.notizen}".strip()
+
+    def sell_price(self) -> int or None:
+        if hasattr(self, "curr_price"):
+            return int(self.curr_price * .4) if self.curr_price is not None else None
+        if hasattr(self.item, "curr_price"):
+            return self.item.sell_price()
+        if self._meta.model != RelRamsch:
+            return get_object_or_404(self._meta.model.objects, pk=self.pk).sell_price()
 
 
 class RelItem(RelShop):

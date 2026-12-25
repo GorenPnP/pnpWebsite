@@ -866,10 +866,8 @@ def remove_relshop(request, rel_model: type[RelShop], pk: int):
         # get sell price
         price = 0
         if rel_model != RelRamsch:
-            curr_price = item.curr_price or 0
-
             # 40% of cheapest price
-            price = int((curr_price * .4) + .5)
+            price = item.sell_price()
 
         # receive money
         card = char.card
@@ -1290,7 +1288,6 @@ class RelItemUpgradeDetailView(VerifiedAccountMixin, DetailView):
             table_fields=self.get_table_fields(),
             csrf_token=get_token(self.request),
             shop_url = reverse('shop:detail', args=[self.item._meta.model, self.item.pk]) if self.queryset.model != RelRamsch else '',
-            sell_price = f"{int(self.item.curr_price * 0.4+.5):n}" if self.queryset.model != RelRamsch and self.item.curr_price is not None else None,
             rm_item_url = reverse('character:remove_item', args=[self.object._meta.model, self.object.pk]),
 
             topic = self.object.item.name if self.queryset.model != RelRamsch else self.object.item,
@@ -1332,7 +1329,6 @@ class RelItemUpgradeDetailView(VerifiedAccountMixin, DetailView):
                 .filter(Q(**{f"ownupgrade{Shop_modelname}__in": relUpgrade.own_upgrades.values_list("pk", flat=True)}))\
                 .annotate(
                     num = Subquery(relUpgrade.own_upgrades.filter(upgrade=OuterRef("pk")).values("num")[:1]),
-                    sell_price = Cast(F("price") * .4, output_field=IntegerField())
                 )\
                 .order_by("tag__name", "name")
 
@@ -1479,7 +1475,7 @@ def sell_upgrade(request, rel_model: type[RelShop], pk: int):
         own_upgrades.num -= 1
         own_upgrades.save(update_fields=["num"])
 
-    price = int((upgrade.price * .4) + .5) # sell price
+    price = upgrade.sell_price() # sell price
 
     # get money
     char_card, _ = Card.objects.get_or_create(char=rel_shop.char, active=True)
