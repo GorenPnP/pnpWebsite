@@ -1,4 +1,6 @@
 import locale, re, math
+from functools import reduce  
+from operator import add
 from typing import Any, Dict
 
 from django.apps import apps
@@ -6,7 +8,7 @@ from django.contrib import messages
 from django.contrib.admin.models import ContentType, LogEntry, CHANGE
 from django.core.exceptions import FieldDoesNotExist
 from django.db import transaction
-from django.db.models import Q, ManyToManyField, ManyToManyRel, ManyToOneRel, OneToOneRel, Value, F, CharField, OuterRef, Case, When, Count
+from django.db.models import Q, ManyToManyField, ManyToManyRel, ManyToOneRel, OneToOneRel, Value, F, CharField, OuterRef, Case, When, Count, Window
 from django.db.models.functions import Concat, Coalesce
 from django.db.utils import IntegrityError
 from django.forms.models import BaseInlineFormSet, inlineformset_factory
@@ -45,6 +47,28 @@ from .utils import validate_RelModel
 
 locale.setlocale(locale.LC_NUMERIC, "de_DE.utf8")
 
+# get changes caused by upgrades
+upgrade_modifications = {
+    'schaden': {"type": "char", "mode": "append"},
+    'schadensart': {"type": "char", "mode": "replace"},
+    'dk': {"type": "int", "mode": "append"},
+    'schuss': {"type": "int", "mode": "append"},
+    'präzision': {"type": "int", "mode": "append"},
+    'reichweite': {"type": "float", "mode": "append"},
+    'wirkbereich': {"type": "char", "mode": "append"},
+    'wirkdauer': {"type": "char", "mode": "append"},
+    'händigkeit': {"type": "icon", "mode": "replace"},
+    'feuerrate': {"type": "char", "mode": "replace"},  
+    'hp': {"type": "char", "mode": "append"},
+    'schutz': {"type": "char", "mode": "append"},
+    'damage_speciality': {"type": "char", "mode": "append"},
+    'haltbarkeit': {"type": "int", "mode": "append"},
+    'physische_reaktion': {"type": "char", "mode": "append"},
+    'astrale_reaktion': {"type": "char", "mode": "append"},
+    'physischer_widerstand': {"type": "char", "mode": "append"},
+    'astraler_widerstand': {"type": "char", "mode": "append"},
+    'manaverbrauch': {"type": "int", "mode": "append"},
+}
 class CharacterListView(VerifiedAccountMixin, TemplateView):
     template_name = "character/index.html"
 
@@ -89,7 +113,7 @@ class ShowView(VerifiedAccountMixin, DetailView):
     template_name = "character/show.html"
     model = Charakter
     queryset = Charakter.objects.prefetch_related(
-        "gfs", "persönlichkeit", "religion", "beruf", "relfertigkeit_set__fertigkeit__attribut", "relgruppe_set",
+        "gfs__eigenschaften", "persönlichkeit", "religion", "beruf", "relfertigkeit_set__fertigkeit__attribut", "relgruppe_set",
         "relklasse_set__klasse", "relklasseability_set__ability", "relattribut_set__attribut", "reltalent_set__talent",
         "relgfsability_set__ability", "affektivität_set",
         "relzauber_set__item", "relritual_rune_set__item", "relfernkampfwaffe_set__item", "relnahkampfwaffe_set__item",
@@ -124,10 +148,22 @@ class ShowView(VerifiedAccountMixin, DetailView):
                 detail_url = Concat(Value(detail_url), F("pk"), output_field=CharField()),
                 use_sell_multiple_url = Value(use_sell_multiple_url, output_field=CharField()),
             )
+        # add num and effects of applied upgrades to display
         if model_name in [m._meta.model_name for m in shopmodel_upgrade_list]:
+            UpgradeSlot = model.upgradeslot_set.rel.related_model
+
+            # subqueries for inflienced_fields of applied upgrades
+            subqs = {
+                field: ConcatSubquery(UpgradeSlot.objects.filter(upgrade__influenced_field=field, relitem=OuterRef("pk")).values("upgrade__field_value"), separator=" + ")
+                for field in upgrade_modifications
+            }
+            subqs["manaverbrauch"] = SumSubquery(UpgradeSlot.objects.filter(relitem=OuterRef("pk")), "upgrade__manaverbrauch")
+
+            # annoate with effects and #slots, # used slots
             qs = qs.annotate(
+                **subqs,
                 num_slots = Coalesce(SumSubquery(apps.get_model("shop", f"slot{model_name}").objects.filter(Q(item=OuterRef("item__pk"))), "num"), 0),
-                num_used_slots = Coalesce(CountSubquery(apps.get_model("character", f"upgradeslot{model_name}").objects.filter(relitem=OuterRef("pk"))), 0),
+                num_used_slots = Coalesce(CountSubquery(UpgradeSlot.objects.filter(relitem=OuterRef("pk"))), 0),
             )
         if model != RelRamsch: qs = qs.select_related("item")
         else: qs = qs.annotate(is_ramsch = Value(True))
@@ -180,6 +216,8 @@ class ShowView(VerifiedAccountMixin, DetailView):
 
     def get_personal(self, char):
         gfs = f"<a class='text-white' href='{reverse('wiki:stufenplan', args=[char.gfs.id])}'>{char.gfs.titel}</a>" if char.gfs is not None else '-'
+        gfs_eigenschaften = ''.join([f"<li><b>{e.name}:</b> {e.beschreibung}</li>" for e in char.gfs.eigenschaften.all()])
+        gfs_eigenschaften = format_html(f"<ul class='m-0'>{gfs_eigenschaften}</ul>") if gfs_eigenschaften else "-"
 
         further_notes = ""
         if char.no_MA_MG: further_notes = Charakter.no_MA_MG.field.verbose_name + "\n\n"
@@ -188,6 +226,7 @@ class ShowView(VerifiedAccountMixin, DetailView):
         fields = [
                 ["Name", char.name],
                 ["Gfs (Stufe)", format_html(f"{gfs} ({char.skilltree_stufe})")],
+                ["Gfs-Eigenschaften", gfs_eigenschaften],
                 ["Persönlichkeit", char.persönlichkeit.titel if char.persönlichkeit else "-"],
                 ["Geschlecht", char.geschlecht],
                 ["Alter", f"{char.alter} Jahr{'e' if char.alter != 1 else ''}"],
@@ -204,7 +243,7 @@ class ShowView(VerifiedAccountMixin, DetailView):
                 ["persönliche Ziele", format_html(re.sub("\n", "<br>", char.persönlicheZiele, 0, re.MULTILINE))],
         ]
         if not char.larp:
-            fields.insert(2, ["Klassen (Stufe)", ", ".join([f"{rel.klasse.titel} ({rel.stufe})" for rel in char.relklasse_set.all()]) or "-"])
+            fields.insert(3, ["Klassen (Stufe)", ", ".join([f"{rel.klasse.titel} ({rel.stufe})" for rel in char.relklasse_set.all()]) or "-"])
 
         return {
             "personal__fields": [[k, v if v else "-"] for k, v in fields]
@@ -558,22 +597,30 @@ class ShowView(VerifiedAccountMixin, DetailView):
                 attrs = {"class": "table table-dark table-striped table-hover"}
 
             def render_wert(self, value, record):
-                return record.wert
+                val = record.wert
+                if record.is_active:
+                    return val
+                return format_html(f"<span class='text-muted text-decoration-line-through'>{val}</span>")
 
             def render_fieldname(self, value, record):
                 display = record.effect.get_target_fieldname_display()
                 if record.effect.has_custom_implementation and record.effect.target_fieldname == "character.Charakter.HPplus_fix" and record.effect.source.startswith("Haustier-Fels"): display = "Charakter: kHP plus"
-                if "RelAttribut" in record.effect.target_fieldname: return f"{display} {record.target_attribut.attribut.titel if record.target_attribut else record.effect.target_attribut.titel}"
-                if "RelFertigkeit" in record.effect.target_fieldname: return f"{display} {record.effect.target_fertigkeit.titel}"
-                return display
+                elif "RelAttribut" in record.effect.target_fieldname: display = f"{display} {record.target_attribut.attribut.titel if record.target_attribut else record.effect.target_attribut.titel}"
+                elif "RelFertigkeit" in record.effect.target_fieldname: display = f"{display} {record.effect.target_fertigkeit.titel}"
+    
+                if record.is_active:
+                    return display
+                return format_html(f"<span class='text-muted text-decoration-line-through'>{display}</span>")
 
             def render_source(self, value, record):
-                return record.effect.source
+                val = record.effect.source
+                if record.is_active:
+                    return val
+                return format_html(f"<span class='text-muted text-decoration-line-through'>{val}</span>")
 
         return {
             "effect__table": RelEffectTable(
-                char.releffect_set.filter(is_active=True)\
-                    .prefetch_related(
+                char.releffect_set.prefetch_related(
                         "effect__target_attribut", "target_attribut__attribut",
                         "effect__target_fertigkeit",
 
@@ -601,6 +648,7 @@ class ShowView(VerifiedAccountMixin, DetailView):
             "auswertung_form": LarpAuswertungForm() if char.larp else AuswertungForm(),
             "auswertung_formsets": _get_auswertung_formsets(char),
         }
+
 
 class HistoryView(VerifiedAccountMixin, tables.SingleTableMixin, TemplateView):
 
@@ -1047,6 +1095,143 @@ class CreateCharacterView(VerifiedAccountMixin, CopiesCharsMixin, CreateView):
         return reverse('character:show', kwargs={'pk': self.object.pk})
 
 
+class OrganizeInventoryView(VerifiedAccountMixin, DetailView):
+    template_name = "character/organize_inventory.html"
+    model = Charakter
+    context_object_name = "object"
+
+    def get_context_data(self, *args, **kwargs):
+        items = self.get_items()
+
+        return super().get_context_data(
+            *args, **kwargs,
+            csrf_token=get_token(self.request),
+            items={loc: [i for i in items if i.location == loc] for loc, _ in item_location_enum},
+
+            topic = "Inventar organisieren",
+            app_index = self.object.name,
+            app_index_url = reverse("character:show", args=[self.object.pk]),
+        )
+
+    def get_items(self):
+        RelModels = [*[apps.get_model("character", f"Rel{Model._meta.model_name}") for Model in shopmodel_list], RelRamsch]
+        objects = [rel_item for RelModel in RelModels for rel_item in self.get_item_qs(model=RelModel, char=self.object)]
+        objects = sorted(objects, key=lambda o: (o.location, o.item if o._meta.model == RelRamsch else o.item.name))
+        return objects
+
+    def get_item_qs(self, model: type[RelShop] or RelRamsch, char: Charakter) -> QuerySet[type[RelShop] or RelRamsch]:
+        """ uses model to return the url to a template as string to use for rendering an item in a list """
+
+        # get template
+        model_name = model._meta.model_name[3:]
+        template = 'character/relitem_list_item/default.html'
+        try:
+            TemplateLoader.get_template(f'character/relitem_list_item/{model_name}.html')
+            template = f'character/relitem_list_item/{model_name}.html'
+        except TemplateDoesNotExist:
+            pass
+
+        # form queryset
+        qs = model.objects.select_related("char").filter(char=char)\
+            .annotate(
+                template = Value(template),     # needed to render this item nicely
+                model_name = Value(model_name),
+                model_verbose_name = Value(apps.get_model("shop", model_name)._meta.verbose_name if model != RelRamsch else "Ramsch"),
+            )
+        if model_name in [m._meta.model_name for m in shopmodel_upgrade_list]:
+            qs = qs.annotate(
+                num_slots = Coalesce(SumSubquery(apps.get_model("shop", f"slot{model_name}").objects.filter(Q(item=OuterRef("item__pk"))), "num"), 0),
+                num_used_slots = Coalesce(CountSubquery(apps.get_model("character", f"upgradeslot{model_name}").objects.filter(relitem=OuterRef("pk"))), 0),
+            )
+        if model != RelRamsch: qs = qs.select_related("item")
+        else: qs = qs.annotate(is_ramsch = Value(True))
+        if model == RelFernkampfwaffe: qs = qs.prefetch_related("item__munition")
+        return qs.order_by("item", "-notizen")
+
+    def get_relitems_of_post(self, form_ids) -> list[QuerySet[RelShop]]:
+        by_model = {}
+        for id in form_ids:
+            model, id = id.split("-")
+            by_model[model] = [*(by_model[model] if model in by_model else []), id]
+
+        res = []
+        for model_name, pks in by_model.items():
+            RelModel = apps.get_model("character", model_name)
+            res.append(RelModel.objects.filter(pk__in=pks, char=self.get_object()))
+
+        return res
+
+    def post(self, *args, **kwargs):
+        self.object = self.get_object()
+
+        # collect relitems with influence on releffects here
+        active_effect_shopitem_sources = {
+            "begleiter": [],
+            "magische_ausrüstung": [],
+            "rüstung": [],
+            "einbaute": [],
+        }
+
+        for loc_letter, _ in item_location_enum:
+            form_ids = [id for id in self.request.POST.get(loc_letter, '').split(",") if id]
+            qs_list = self.get_relitems_of_post(form_ids)
+
+            for qs in qs_list:
+                # prepare sources for releffects
+                shop_modelname = qs.model._meta.model_name[3:]
+                if loc_letter == "a" and shop_modelname in active_effect_shopitem_sources:
+                    item_pks = qs.values_list("item__pk", flat=True).distinct()
+                    active_effect_shopitem_sources[shop_modelname] = item_pks
+
+                # update location on relitems
+                qs.exclude(location=loc_letter).update(location=loc_letter)
+
+        # (de)activate Effects
+        active_releffect_qs = self.object.releffect_set.filter(
+            Q(effect__source_shopBegleiter__in=active_effect_shopitem_sources["begleiter"]) |
+            Q(effect__source_shopMagischeAusrüstung__in=active_effect_shopitem_sources["magische_ausrüstung"]) |
+            Q(effect__source_shopRüstung__in=active_effect_shopitem_sources["rüstung"]) |
+            Q(effect__source_shopEinbaute__in=active_effect_shopitem_sources["einbaute"])
+        )[:]
+
+        inactive_releffect_qs = self.object.releffect_set.exclude(
+            Q(effect__source_shopBegleiter=None) &
+            Q(effect__source_shopMagischeAusrüstung=None) &
+            Q(effect__source_shopRüstung=None) &
+            Q(effect__source_shopEinbaute=None)
+        ).exclude(pk__in=active_releffect_qs.values_list("pk", flat=True))
+
+        # .. same for Upgrades. They are more complex
+        subqs = {}
+        for Model in shopmodel_upgrade_list:
+            model_name = Model._meta.model_name
+            UpgradeSlot = apps.get_model("character", f"upgradeslot{model_name}")
+            subqs[f"active_items_{model_name}"] = CountSubquery(UpgradeSlot.objects.filter(relitem__char=self.object, upgrade=OuterRef('effect__source_Upgrade'), relitem__location='a'))
+
+        upgrade_releffect_qs = RelEffect.objects.exclude(effect__source_Upgrade=None).annotate(
+            **subqs,
+            active_num=reduce(add, [Coalesce(F(f), Value(0)) for f in subqs.keys()], Value(0)),
+            active_location=Case(When(active_num__gt=0, then=True), default=False),
+            
+        ).exclude(is_active=F("active_location"))
+
+
+        # de-/activate changed RelEffects, depending on lication of relitem that has the effect.
+        with transaction.atomic():
+            for releffect in active_releffect_qs:
+                if releffect.is_active: continue
+                releffect.activate()
+            for releffect in inactive_releffect_qs:
+                if not releffect.is_active: continue
+                releffect.deactivate()
+            for releffect in upgrade_releffect_qs:
+                if releffect.is_active: releffect.deactivate()
+                else: releffect.activate()
+
+        # done.
+        return redirect(reverse("character:organize_inventory", args=[self.get_object().pk]))
+
+
 class EditUpgrades(VerifiedAccountMixin, SpielleitungOnlyMixin, TemplateView):
     model = Charakter
     template_name = "character/edit_upgrades.html"
@@ -1227,28 +1412,6 @@ class RelItemUpgradeDetailView(VerifiedAccountMixin, DetailView):
     def get_table_fields(self):
         if self.queryset.model == RelRamsch: return []
 
-        # get changes caused by upgrades
-        modifications = {
-            'schaden': {"type": "char", "mode": "append"},
-            'schadensart': {"type": "char", "mode": "replace"},
-            'dk': {"type": "int", "mode": "append"},
-            'schuss': {"type": "int", "mode": "append"},
-            'präzision': {"type": "int", "mode": "append"},
-            'reichweite': {"type": "float", "mode": "append"},
-            'wirkbereich': {"type": "char", "mode": "append"},
-            'wirkdauer': {"type": "char", "mode": "append"},
-            'händigkeit': {"type": "icon", "mode": "replace"},
-            'feuerrate': {"type": "char", "mode": "replace"},  
-            'hp': {"type": "char", "mode": "append"},
-            'schutz': {"type": "char", "mode": "append"},
-            'damage_speciality': {"type": "char", "mode": "append"},
-            'haltbarkeit': {"type": "int", "mode": "append"},
-            'physische_reaktion': {"type": "char", "mode": "append"},
-            'astrale_reaktion': {"type": "char", "mode": "append"},
-            'physischer_widerstand': {"type": "char", "mode": "append"},
-            'astraler_widerstand': {"type": "char", "mode": "append"},
-            'manaverbrauch': {"type": "int", "mode": "append"},
-        }
         upgrades = {}
         if self.queryset.model.item.field.related_model in shopmodel_upgrade_list:
             for slot in self.object.upgradeslot_set.prefetch_related("upgrade").all():
@@ -1257,29 +1420,34 @@ class RelItemUpgradeDetailView(VerifiedAccountMixin, DetailView):
                     name = slot.upgrade.influenced_field
 
                     value = slot.upgrade.field_value
-                    if modifications[name]["type"] == "int": value = int(value)
-                    if modifications[name]["type"] == "float": value = float(value)
+                    if upgrade_modifications[name]["type"] == "int": value = int(value)
+                    if upgrade_modifications[name]["type"] == "float": value = float(value)
 
                     if name not in upgrades: upgrades[name] = value
-                    else: upgrades[name] += f" + {value}" if modifications[name]["type"] in ["char", "icon"] else value
+                    else: upgrades[name] += f" + {value}" if upgrade_modifications[name]["type"] in ["char", "icon"] else value
 
-                if slot.upgrade.manaverbrauch: upgrades["manaverbrauch"] = getattr(upgrades, "manaverbrauch", 0) + slot.upgrade.manaverbrauch
+                if slot.upgrade.manaverbrauch: upgrades["manaverbrauch"] = upgrades.get("manaverbrauch", 0) + slot.upgrade.manaverbrauch
 
         excluded_types = [ManyToManyRel, ManyToOneRel, ManyToManyField, OneToOneRel]
         excluded_fields = ["pk", "id", "ab_stufe", "icon", "name", "beschreibung", "frei_editierbar", "verfügbarkeit", "firma", "price", "has_implementation", "minecraft_mod_id"]
 
         # collect the fileds and calc their values
         field_list = []
-        for field in self.item._meta.get_fields():
-            if type(field) in excluded_types or field.name in excluded_fields: continue
-
+        item_fields = [field for field in self.item._meta.get_fields() if type(field) not in excluded_types and field.name not in excluded_fields]
+        for field in item_fields:
             name = field.verbose_name or field.name
             value = getattr(self.item, f"get_{field.name}_display")() if field.choices else getattr(self.item, field.name)
 
             if field.name in upgrades:
-                value = f"{value} (+ {upgrades[field.name]})" if modifications[field.name]["mode"] == "append" else format_html(f"<s>{value}</s> (stattdessen {upgrades[field.name]})")
+                value = f"{value} (+ {upgrades[field.name]})" if upgrade_modifications[field.name]["mode"] == "append" else format_html(f"<s>{value}</s> (stattdessen {upgrades[field.name]})")
 
             field_list.append({"name": name, "value": value})
+
+        # add fields of upgrades that are not in the original object
+        for fieldname, upgrade in upgrades.items():
+            if fieldname in [f.name for f in item_fields]: continue
+            field_list.append({"name": fieldname, "value": f"(+ {upgrade})"}) if upgrade_modifications[fieldname]["mode"] == "append" else upgrade
+        
         return field_list
 
     def get_context_data(self, *args, **kwargs):

@@ -177,12 +177,12 @@ class RelEffectInLine(RelInlineAdmin):
 
 class RelRamschInLine(RelInlineAdmin):
     model = RelRamsch
-    fields = ["icon", "item", "notizen"]
+    fields = ["icon", "item", "location", "notizen"]
 
 
 ################## Shop ############################
 
-def get_RelShopInLine(m: type[RelShop], f = ["item", "notizen"]) -> type[admin.TabularInline]:
+def get_RelShopInLine(m: type[RelShop], f = ["item", "location", "notizen"]) -> type[admin.TabularInline]:
     class RelShopInLine(RelInlineAdmin):
         model = m
         fields = f
@@ -233,13 +233,13 @@ class CharakterAdmin(admin.ModelAdmin):
         get_RelShopInLine(RelNahkampfwaffe),
         get_RelShopInLine(RelMunition),
         get_RelShopInLine(RelFernkampfwaffe),
-        get_RelShopInLine(RelMagische_Ausrüstung, ["item", "notizen"]),
-        get_RelShopInLine(RelRitual_Rune, ["item", "notizen"]),
+        get_RelShopInLine(RelMagische_Ausrüstung),
+        get_RelShopInLine(RelRitual_Rune),
         get_RelShopInLine(RelRüstung),
-        get_RelShopInLine(RelTechnik, ["item", "notizen"]),
+        get_RelShopInLine(RelTechnik),
         get_RelShopInLine(RelFahrzeug),
-        get_RelShopInLine(RelEinbaute, ["item", "notizen"]),
-        get_RelShopInLine(RelZauber, ["item", "notizen"]),
+        get_RelShopInLine(RelEinbaute),
+        get_RelShopInLine(RelZauber),
         get_RelShopInLine(RelAlchemie),
         get_RelShopInLine(RelTinker),
         get_RelShopInLine(RelBegleiter),

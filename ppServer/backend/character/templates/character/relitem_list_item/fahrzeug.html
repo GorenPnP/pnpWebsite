@@ -3,7 +3,7 @@
 {% block above_price %}
     {{ block.super }}
     <div class="info-row">
-        {{ obj.hp|default:0 }} HP,
+        {{ obj.hp|default:0 }}{% if upgrade_details and rel.hp %} (+{{ rel.hp }}){% endif %} HP,
         {{ obj.geschwindigkeit|default:0 }} Geschwindigkeit
     </div>
 {% endblock %}

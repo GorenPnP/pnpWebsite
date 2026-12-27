@@ -2,8 +2,14 @@
 
 {% block above_price %}
     <div class="info-row">
-        {% if obj.händigkeit %}{{ obj.get_händigkeit_display }}{% endif %}
-        Schaden: siehe Munition
-        {% if obj.wirkbereich %}Wirkbereich: {{ obj.wirkbereich }}{% endif %}
+        {% if upgrade_details %}
+            {% if obj.händigkeit or rel.händigkeit %}{{ rel.händigkeit|default:obj.get_händigkeit_display }}{% endif %}
+            Schaden: siehe Munition {% if rel.schaden %}(+{{ rel.schaden }}){% endif %}
+            {% if obj.wirkbereich or rel.wirkbereich %}Wirkbereich: {% endif %}{% if obj.wirkbereich %}{{ obj.wirkbereich }}{% endif %}{% if rel.wirkbereich %} (+{{ rel.wirkbereich }}){% endif %}
+        {% else %}
+            {% if obj.händigkeit %}{{ obj.get_händigkeit_display }}{% endif %}
+            Schaden: siehe Munition
+            {% if obj.wirkbereich %}Wirkbereich: {{ obj.wirkbereich }}{% endif %}
+        {% endif %}
     </div>
 {% endblock %}

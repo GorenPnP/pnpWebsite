@@ -18,6 +18,7 @@ urlpatterns = [
     path('history/<int:pk>/', views.HistoryView.as_view(), name='history'),
     path('delete/<int:pk>/', views.delete_char, name='delete'),
     path('create/', views.CreateCharacterView.as_view(), name='create'),
+    path('organize_inventory/<int:pk>', views.OrganizeInventoryView.as_view(), name='organize_inventory'),
     path('upgrades/<int:pk>/', require_GET(views.EditUpgrades.as_view()), name='upgrades'),
     path('upgrades/<int:pk>/<shopmodel:shop_model>/<int:item_pk>', require_POST(views.EditUpgrades.as_view()), name='upgrades_post'),
     path('item_upgrades/<relshopmodel:shop_model>/<int:pk>', views.RelItemUpgradeDetailView.as_view(), name='relitem_upgrade_detail'),

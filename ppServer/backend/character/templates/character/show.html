@@ -140,6 +140,9 @@
 
     <div data-bs-spy="scroll" data-bs-target="#navbar-character" data-bs-offset="0" tabindex="0">
     <div data-bs-spy="scroll" data-bs-target="#navbar-character-mobile" data-bs-offset="0" tabindex="0">
+
+        <a class="btn btn-primary mb-2" href="{% url 'character:organize_inventory' object.pk %}">Inventar organisieren</a>
+
         <section id="personal">
             <h2>Persönliches</h2>
             {% if object.image %}<img id="profile-image" src="{{ object.image.url }}" class="mb-3">{% endif %}

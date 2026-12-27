@@ -1,6 +1,14 @@
+from functools import reduce
+from operator import add
+
+from django.apps import apps
 from django.contrib import admin
+from django.db.models import F, Q, Case, Exists, OuterRef, Value, When
+from django.db.models.functions import Coalesce
 
 from character.models.char import Charakter
+from core.utils import CountSubquery
+from shop.views.list import shopmodel_upgrade_list
 
 from .models import *
 
@@ -24,6 +32,7 @@ class EffectAdmin(admin.ModelAdmin):
         "source_shopMagischeAusrüstung__name",
         "source_shopRüstung__name",
         "source_shopEinbaute__name",
+        "source_Upgrade__name",
     ]
 
     def wert(self, obj):
@@ -48,21 +57,63 @@ class EffectAdmin(admin.ModelAdmin):
             super().save_model(request, obj, form, change)
             source_fieldname, source_obj = [(field.replace('_id', ''), getattr(obj, field.replace('_id', ''))) for field, val in obj.__dict__.items() if 'source_' in field and val][0]
 
-            # gather chars
-            chars = []
-            if source_fieldname == "source_vorteil": chars = Charakter.objects.filter(relvorteil__teil=source_obj)
-            if source_fieldname == "source_nachteil": chars = Charakter.objects.filter(relnachteil__teil=source_obj)
-            if source_fieldname == "source_talent": chars = Charakter.objects.filter(reltalent__talent=source_obj)
-            if source_fieldname == "source_gfsAbility": chars = Charakter.objects.filter(relgfsability__ability=source_obj)
-            if source_fieldname == "source_klasseAbility": chars = Charakter.objects.filter(relklasseability__ability=source_obj)
-            if source_fieldname == "source_klasse": chars = Charakter.objects.filter(relklasse__klasse=source_obj)
-            if source_fieldname == "source_shopBegleiter": chars = Charakter.objects.filter(relbegleiter__item=source_obj)
-            if source_fieldname == "source_shopMagischeAusrüstung": chars = Charakter.objects.filter(relmagische_ausrüstung__item=source_obj)
-            if source_fieldname == "source_shopRüstung": chars = Charakter.objects.filter(relrüstung__item=source_obj)
-            if source_fieldname == "source_shopEinbaute": chars = Charakter.objects.filter(releinbaute__item=source_obj)
+            source_fieldnames = {
+                "source_vorteil": "relvorteil__teil",
+                "source_nachteil": "relnachteil__teil",
+                "source_talent": "reltalent__talent",
+                "source_gfsAbility": "relgfsability__ability",
+                "source_klasseAbility": "relklasseability__ability",
+                "source_klasse": "relklasse__klasse",
+            }
+            source_shop_fieldnames = {
+                "source_shopBegleiter": "relbegleiter__item",
+                "source_shopMagischeAusrüstung": "relmagische_ausrüstung__item",
+                "source_shopRüstung": "relrüstung__item",
+                "source_shopEinbaute": "releinbaute__item",
+            }
 
-            # create RelEffects for chars by calling them individually for signals to fire
-            for char in chars: RelEffect.objects.create(effect=obj, target_char=char)
+            # all normal:
+            if source_fieldname in source_fieldnames:
+                chars = Charakter.objects.filter(Q(**{source_fieldnames[source_fieldname]: source_obj}))
+
+                # create RelEffects for chars by calling them individually for signals to fire    
+                for char in chars: RelEffect.objects.create(effect=obj, target_char=char, is_active=True)
+                return
+
+            # all relitems:
+            if source_fieldname in source_shop_fieldnames:
+                fieldset = source_shop_fieldnames[source_fieldname].replace("__item", "_set")
+                RelModel = getattr(Charakter, fieldset).field.remote_field.related_model
+
+                chars = Charakter.objects.filter(Q(**{source_shop_fieldnames[source_fieldname]: source_obj})).annotate(
+                    is_active = Exists(RelModel.objects.filter(char=OuterRef('pk'), item=source_obj, location="a")),
+                )
+
+                # create RelEffects for chars by calling them individually for signals to fire    
+                for char in chars: RelEffect.objects.create(effect=obj, target_char=char, is_active=char.is_active)
+                return
+
+            # Upgrades in relitems:
+            if source_fieldname == "source_Upgrade":
+                subqs = {}
+                active_subqs = {}
+                for Model in shopmodel_upgrade_list:
+                    model_name = Model._meta.model_name
+                    UpgradeSlot = apps.get_model("character", f"upgradeslot{model_name}")
+                    subqs[f"upgrades_{model_name}"] = CountSubquery(UpgradeSlot.objects.filter(relitem__char=OuterRef('pk'), upgrade=source_obj))
+                    active_subqs[f"active_upgrades_{model_name}"] = CountSubquery(UpgradeSlot.objects.filter(Q(relitem__char=OuterRef('pk')) & Q(upgrade=source_obj) & Q(relitem__location="a")))
+
+                chars = Charakter.objects.annotate(
+                    **subqs,
+                    upgrade_num=reduce(add, [Coalesce(F(f), Value(0)) for f in subqs.keys()], Value(0)),
+                    upgrade_exists=Case(When(upgrade_num__gt=0, then=True), default=False),
+                    
+                    **active_subqs,
+                    active_upgrade_num=reduce(add, [Coalesce(F(f), Value(0)) for f in active_subqs.keys()], Value(0)),
+                    active_upgrade_exists=Case(When(active_upgrade_num__gt=0, then=True), default=False),
+                ).filter(upgrade_exists=True)
+
+                for char in chars: RelEffect.objects.create(effect=obj, target_char=char, is_active=char.active_upgrade_exists)
 
             return
 
@@ -91,3 +142,4 @@ class EffectAdmin(admin.ModelAdmin):
 
 
 admin.site.register(Effect, EffectAdmin)
+admin.site.register(RelEffect)

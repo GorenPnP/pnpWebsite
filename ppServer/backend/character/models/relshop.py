@@ -7,6 +7,8 @@ from django.shortcuts import get_object_or_404
 
 from shop.models import *
 
+from ..enums import item_location_enum
+
 ############ RelShop ###########
 
 class RelShop(models.Model):
@@ -16,6 +18,8 @@ class RelShop(models.Model):
 
     char = models.ForeignKey("character.Charakter", on_delete=models.CASCADE)
     notizen = models.CharField(max_length=50, blank=True, default='')
+
+    location = models.CharField(default='a', choices=item_location_enum, null=False, blank=True)
 
     class PreloadManager(models.Manager):
         def get_queryset(self) -> QuerySet:

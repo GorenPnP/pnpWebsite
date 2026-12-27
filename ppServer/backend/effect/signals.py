@@ -1,14 +1,17 @@
-import math
+from functools import reduce
 
+from django.apps import apps
 from django.db.models import Q
 from django.db.models.signals import pre_save, post_save, pre_delete, post_delete
 from django.dispatch import receiver
 
 from character.models.char import Charakter
 from character.models.rel import RelAttribut, RelVorteil, RelNachteil, RelTalent, RelKlasse, RelKlasseAbility, RelGfsAbility
-from character.models.relshop import RelBegleiter, RelMagische_Ausrüstung, RelRüstung, RelEinbaute
+from character.models.relshop import RelBegleiter, UpgradeSlot, RelMagische_Ausrüstung, RelRüstung, RelEinbaute
 
 from .models import *
+
+upgrade_slot_decorators = lambda signal: [receiver(signal, sender=m) for m in apps.get_models("character") if not m._meta.abstract and issubclass(m, UpgradeSlot)]
 
 
 @receiver(pre_save, sender=RelEffect)
@@ -41,10 +44,12 @@ def deactivate_effect_on_delete(sender, instance, **kwargs):
 @receiver(post_save, sender=RelEinbaute)
 def apply_effect_on_rel_relation(sender, instance, created, **kwargs):
     if not created or\
-        ("effect_signals" in instance.char.processing_notes and instance.char.processing_notes["effect_signals"] == "ignore"):
+        ("effect_signals" in getattr(instance, "char", instance.relitem.char).processing_notes and getattr(instance, "char", instance.relitem.char).processing_notes["effect_signals"] == "ignore"):
          return
 
-    effect_qs = []
+    effect_qs: QuerySet[Effect] = []
+    is_active = True  # to decide if RelEffect.is_active True / False
+    target_char: Charakter = getattr(instance, "char", None)
     if sender in [RelVorteil, RelNachteil]:
         effect_qs = instance.teil.effect_set.all()
     elif sender == RelTalent:
@@ -54,14 +59,20 @@ def apply_effect_on_rel_relation(sender, instance, created, **kwargs):
     elif sender == RelKlasse: 
         effect_qs = instance.klasse.effect_set.all()
     elif sender in [RelBegleiter, RelMagische_Ausrüstung, RelRüstung, RelEinbaute]:
+        is_active = instance.location == "a"
         effect_qs = instance.item.effect_set.all()
+    elif issubclass(sender, UpgradeSlot):
+        is_active = instance.relitem.location == "a"
+        target_char = instance.relitem.char
+        effect_qs = Effect.objects.filter(source_Upgrade__in=instance.relitem.item.possible_upgrades.all())
 
     for effect in effect_qs:
 
         if not effect.has_custom_implementation:
             RelEffect.objects.create(
                 effect=effect,
-                target_char=instance.char,
+                target_char=target_char,
+                is_active=is_active,
             )
         else:
             if (sender == RelVorteil and effect.source_vorteil.titel == "Inselbegabung") or\
@@ -79,11 +90,14 @@ def apply_effect_on_rel_relation(sender, instance, created, **kwargs):
                     target_char=instance.char,
                     wertaenderung=effect.wertaenderung,
                     wertaenderung_str=effect.wertaenderung_str,
+                    is_active=instance.location == "a",
                 )
 
                 # apply_hp_effect_of_haustierfels(Charakter, instance.char)
                 instance.char.save(update_fields=["HPplus_fix"])
 
+# apply @receiver(post_save, sender=UpgradeSlot) for all subclasses of character.UpgradeSlot to apply_effect_on_rel_relation()
+apply_effect_on_rel_relation = reduce(lambda f, dec: dec(f), upgrade_slot_decorators(post_save), apply_effect_on_rel_relation)
 
 
 @receiver(post_delete, sender=RelVorteil)
@@ -97,20 +111,29 @@ def apply_effect_on_rel_relation(sender, instance, created, **kwargs):
 @receiver(post_delete, sender=RelRüstung)
 @receiver(post_delete, sender=RelEinbaute)
 def delete_releffects_when_deleting_source(sender, instance, **kwargs):
-    source_filter = {
-        RelVorteil: Q(effect__source_vorteil=getattr(instance, "teil", None)),
-        RelNachteil: Q(effect__source_nachteil=getattr(instance, "teil", None)),
-        RelTalent: Q(effect__source_talent=getattr(instance, "talent", None)),
-        RelGfsAbility: Q(effect__source_gfsAbility=getattr(instance, "ability", None)),
-        RelKlasse: Q(effect__source_klasse=getattr(instance, "klasse", None)),
-        RelKlasseAbility: Q(effect__source_klasseAbility=getattr(instance, "ability", None)),
-        RelBegleiter: Q(effect__source_shopBegleiter=getattr(instance, "item", None)),
-        RelMagische_Ausrüstung: Q(effect__source_shopMagischeAusrüstung=getattr(instance, "item", None)),
-        RelRüstung: Q(effect__source_shopRüstung=getattr(instance, "item", None)),
-        RelEinbaute: Q(effect__source_shopEinbaute=getattr(instance, "item", None)),
-    }[sender]
+    source_filter = None
+    if issubclass(sender, UpgradeSlot):
+        source_filter = Q(effect__source_Upgrade=getattr(instance, "upgrade", None)) & Q(target_char=instance.relitem.char) & Q(is_active=(instance.relitem.location == "a"))
+    else:
+        source_filter = {
+            RelVorteil: Q(effect__source_vorteil=getattr(instance, "teil", None)) & Q(target_char=instance.char),
+            RelNachteil: Q(effect__source_nachteil=getattr(instance, "teil", None)) & Q(target_char=instance.char),
+            RelTalent: Q(effect__source_talent=getattr(instance, "talent", None)) & Q(target_char=instance.char),
+            RelGfsAbility: Q(effect__source_gfsAbility=getattr(instance, "ability", None)) & Q(target_char=instance.char),
+            RelKlasse: Q(effect__source_klasse=getattr(instance, "klasse", None)) & Q(target_char=instance.char),
+            RelKlasseAbility: Q(effect__source_klasseAbility=getattr(instance, "ability", None)) & Q(target_char=instance.char),
+            RelBegleiter: Q(effect__source_shopBegleiter=getattr(instance, "item", None)) & Q(target_char=instance.char) & Q(is_active=(instance.location=="a")),
+            RelMagische_Ausrüstung: Q(effect__source_shopMagischeAusrüstung=getattr(instance, "item", None)) & Q(target_char=instance.char) & Q(is_active=(instance.location=="a")),
+            RelRüstung: Q(effect__source_shopRüstung=getattr(instance, "item", None)) & Q(target_char=instance.char) & Q(is_active=(instance.location=="a")),
+            RelEinbaute: Q(effect__source_shopEinbaute=getattr(instance, "item", None)) & Q(target_char=instance.char) & Q(is_active=(instance.location=="a")),
+        }[sender]
 
-    RelEffect.objects.filter(Q(target_char=instance.char) & source_filter).delete()
+    # delete only one releffect per effect: On two, same Rüstung that are both (in)active, delete only one Effect on deleting 1 Rüstung. Leave the other for the other Rüstung.
+    pks = RelEffect.objects.filter(source_filter).order_by("effect_id", "pk").distinct("effect_id").values_list("pk", flat=True)
+    RelEffect.objects.filter(pk__in=pks).delete()
+
+# apply @receiver(post_delete, sender=UpgradeSlot) for all subclasses of character.UpgradeSlot to delete_releffects_when_deleting_source()
+apply_effect_on_rel_relation = reduce(lambda f, dec: dec(f), upgrade_slot_decorators(post_delete), delete_releffects_when_deleting_source)
 
 
 ########################## following: custom for Haustier-Fels #########################

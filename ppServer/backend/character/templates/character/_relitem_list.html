@@ -12,7 +12,7 @@
     <li>
         <!-- one rel of the item kind -->
         {% if relitem.list|length == 1 %}
-        {% include first_rel.template with obj=relitem.grouper rel=first_rel model_verbose_name=first_rel.model_verbose_name detail_url=first_rel.detail_url num_slots=first_rel.num_slots num_used_slots=first_rel.num_used_slots usable_relmunition=relmunition %}
+        {% include first_rel.template with obj=relitem.grouper rel=first_rel upgrade_details=True model_verbose_name=first_rel.model_verbose_name location=first_rel.location detail_url=first_rel.detail_url num_slots=first_rel.num_slots num_used_slots=first_rel.num_used_slots usable_relmunition=relmunition %}
         
         <!-- multiple rels of the item kind. Use an accordion -->
         {% else %}
@@ -36,7 +36,12 @@
                                     <input class="form-check-input me-1" type="checkbox" name="rel_pk" value="{{ rel.pk }}" aria-label="verbrauchen/verkaufen?">
 
                                     <div class="ms-2 me-auto">
-                                        <div class="fw-bold"><span class="fw-normal">{{ forloop.counter }}.</span> {{ relitem.grouper.name }}</div>
+                                        <div class="fw-bold">
+                                            <span class="fw-normal">{{ forloop.counter }}.</span> {{ relitem.grouper.name }}
+                                            {% if rel.location == "a" %}<span class="svg-icon" style="--svg: url({% static 'res/img/icon person raised hand.svg' %})" aria-label="{{ rel.get_location_display }}"></span>{% endif %}
+                                            {% if rel.location == "i" %}<span class="svg-icon" style="--svg: url({% static 'res/img/icon backpack.svg' %})" aria-label="{{ rel.get_location_display }}"></span>{% endif %}
+                                            {% if rel.location == "h" %}<span class="svg-icon" style="--svg: url({% static 'res/img/icon house.svg' %})" aria-label="{{ rel.get_location_display }}"></span>{% endif %}
+                                        </div>
                                             {% if rel.num_slots %}<span class="d-flex gap-1">
                 
                                                 {% with ''|center:rel.num_slots as range %}

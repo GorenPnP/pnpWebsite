@@ -9,6 +9,10 @@
 
         .accordion-button { padding: 0 var(--bs-accordion-btn-padding-x) 0 0; }
     }
+
+    .svg-icon {
+        background-color: var(--bs-list-group-color);
+    }
 }
 
 .appended-munition ul {

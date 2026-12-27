@@ -1,0 +1,111 @@
+{% extends 'base/headed_main.html' %}
+{% load static l10n %}
+
+{% block extra-head %}
+<script src="{% static 'res/js/sortable@1.15.7.min.js' %}" defer></script>
+<script src="{% static 'character/js/organize_inventory.js' %}" defer></script>
+<link rel="stylesheet" href="{% static 'character/css/relitem_list.css' %}">
+<style>
+.main-container { padding: 0; }
+
+#form {
+	.svg-icon { height: 1.5em; }
+	.sortables-container {
+		padding-top: 1em;
+
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		grid-template-rows: auto 1fr auto;
+		height: calc(100vh - var(--after-header__margin-top) - 70px - 1em);
+		grid-template-areas: "head--a head--i head--h"
+							 "list--a list--i list--h";
+
+		gap: 0 .5em;
+	}
+
+	.head--a { grid-area: head--a; }
+	.head--i { grid-area: head--i; }
+	.head--h { grid-area: head--h; }
+	.list--a { grid-area: list--a; }
+	.list--i { grid-area: list--i; }
+	.list--h { grid-area: list--h; }
+	
+	.list {
+		background-color: rgba(0, 0, 0, .2);
+		padding: .3em;
+		border-radius: 5px;
+		height: 100%;
+		overflow-y: auto;
+
+		& > * { cursor: grab; }
+		& > .sortable-drag-selected .item-container {border-color: red;}
+
+		&:empty:after {
+			content: 'nichts hier ..';
+			opacity: .8;
+		}
+	}
+}
+
+@media screen and (max-width: 800px) {
+	#form .sortables-container {
+		grid-template-columns: unset;
+		grid-template-rows: 1fr;
+		height: unset;
+		grid-template-areas: "head--a"
+							 "list--a"
+							 "head--i"
+							 "list--i"
+							 "head--h"
+							 "list--h";
+	}
+	#form .head {
+		margin-block: 1.25em .7em;
+		font-size: 1.5rem;
+	}
+	#form .list { min-height: 200px; }
+}
+</style>
+{% endblock %}
+
+{% block main %}
+<form id="form" method="post">
+	{% csrf_token %}
+	<input type="hidden" name="a">
+	<input type="hidden" name="i">
+	<input type="hidden" name="h">
+
+	<div class="sortables-container">
+		<div class="head head--a"><span class="svg-icon" style="--svg: url({% static 'res/img/icon person raised hand.svg' %})"></span> mit dabei und aktiv</div>
+		<div class="head head--i"><span class="svg-icon" style="--svg: url({% static 'res/img/icon backpack.svg' %})"></span> mit dabei und nicht aktiv</div>
+		<div class="head head--h"><span class="svg-icon" style="--svg: url({% static 'res/img/icon house.svg' %})"></span> zurückgelassen</div>
+
+		<ul class="list-unstyled list list--a">
+			{% for relitem in items.a %}
+			<li data-id="rel{{relitem.model_name}}-{{relitem.pk}}">
+				<!-- one rel of the item kind -->
+				{% include relitem.template with obj=relitem.item rel=relitem model_verbose_name=relitem.model_verbose_name detail_url=relitem.detail_url num_slots=relitem.num_slots num_used_slots=relitem.num_used_slots usable_relmunition=relmunition %}
+			</li>
+			{% endfor %}
+		</ul>
+		<ul class="list-unstyled list list--i">
+			{% for relitem in items.i %}
+			<li data-id="rel{{relitem.model_name}}-{{relitem.pk}}">
+				<!-- one rel of the item kind -->
+				{% include relitem.template with obj=relitem.item rel=relitem model_verbose_name=relitem.model_verbose_name detail_url=relitem.detail_url num_slots=relitem.num_slots num_used_slots=relitem.num_used_slots usable_relmunition=relmunition %}
+			</li>
+			{% endfor %}
+		</ul>
+		<ul class="list-unstyled list list--h">
+			{% for relitem in items.h %}
+			<li data-id="rel{{relitem.model_name}}-{{relitem.pk}}">
+				<!-- one rel of the item kind -->
+				{% include relitem.template with obj=relitem.item rel=relitem model_verbose_name=relitem.model_verbose_name detail_url=relitem.detail_url num_slots=relitem.num_slots num_used_slots=relitem.num_used_slots usable_relmunition=relmunition %}
+			</li>
+			{% endfor %}
+		</ul>
+	</div>
+
+	<button type="submit" class="btn btn-primary mt-3">Speichern</button>
+</form>
+{% endblock %}

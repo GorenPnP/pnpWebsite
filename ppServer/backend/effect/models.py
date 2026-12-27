@@ -34,6 +34,7 @@ class Effect(models.Model):
     source_shopMagischeAusrüstung = models.ForeignKey("shop.Magische_Ausrüstung", on_delete=models.CASCADE, null=True, blank=True)
     source_shopRüstung = models.ForeignKey("shop.Rüstung", on_delete=models.CASCADE, null=True, blank=True)
     source_shopEinbaute = models.ForeignKey("shop.Einbaute", on_delete=models.CASCADE, null=True, blank=True)
+    source_Upgrade = models.ForeignKey("shop.Upgrade", on_delete=models.CASCADE, null=True, blank=True)
 
     has_custom_implementation = models.BooleanField(default=False, null=False, blank=False)
 

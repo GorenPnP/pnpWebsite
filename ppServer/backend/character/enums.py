@@ -74,3 +74,9 @@ gruppen_enum = [
     ('p', 'Barbar'),
     ('q', 'Ritter'),
 ]
+
+item_location_enum = [
+    ('a', 'mitgenommen und aktiv'),
+    ('i', 'mitgenommen und nicht aktiv'),
+    ('h', 'nicht mitgenommen'),
+]

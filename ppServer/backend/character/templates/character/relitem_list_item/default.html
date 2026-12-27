@@ -11,7 +11,20 @@
     <!-- information  -->
      <div class="information">
         <div class="info-row">
-            <a class="titel" href="{{ detail_url }}">{{ obj.name|default:obj }}</a>
+            {% if detail_url %}
+            <a class="titel" href="{{ detail_url }}">
+                {{ obj.name|default:obj }}
+                {% if location == "a" %}<span class="svg-icon" style="--svg: url({% static 'res/img/icon person raised hand.svg' %})" aria-label="{{ rel.get_location_display }}"></span>{% endif %}
+                {% if location == "i" %}<span class="svg-icon" style="--svg: url({% static 'res/img/icon backpack.svg' %})" aria-label="{{ rel.get_location_display }}"></span>{% endif %}
+                {% if location == "h" %}<span class="svg-icon" style="--svg: url({% static 'res/img/icon house.svg' %})" aria-label="{{ rel.get_location_display }}"></span>{% endif %}
+            </a>
+            {% else %}
+            <span class="titel">{{ obj.name|default:obj }}
+                {% if location == "a" %}<span class="svg-icon" style="--svg: url({% static 'res/img/icon person raised hand.svg' %})" aria-label="{{ rel.get_location_display }}"></span>{% endif %}
+                {% if location == "i" %}<span class="svg-icon" style="--svg: url({% static 'res/img/icon backpack.svg' %})" aria-label="{{ rel.get_location_display }}"></span>{% endif %}
+                {% if location == "h" %}<span class="svg-icon" style="--svg: url({% static 'res/img/icon house.svg' %})" aria-label="{{ rel.get_location_display }}"></span>{% endif %}
+            </span>
+            {% endif %}
             {% if num_slots %}<span class="d-flex gap-1">
                         
                 {% with ''|center:num_slots as range %}
@@ -33,23 +46,31 @@
             {% if model_verbose_name or obj.kategorie %}<em>.</em>&nbsp;{% endif %}<span class="description">{{ obj.beschreibung|safe|truncatechars_html:150 }}</span>
         </div>
         {% block above_price %}
-        {% if obj.schaden or obj.schadensart or obj.händigkeit or obj.wirkbereich %}<div class="info-row">
-            {% if obj.händigkeit %}{{ obj.get_händigkeit_display }}{% endif %}
-            {% if obj.schaden and obj.schaden is not 0 %}{{ obj.schaden }}{% endif %}
-            {% if obj.schadensart %}{{ obj.get_schadensart_display|default_if_none:"Schaden" }}{% endif %}
-            {% if obj.wirkbereich %}Wirkbereich: {{ obj.wirkbereich }}{% endif %}
-        </div>{% endif %}
+        {% if upgrade_details %}
+            {% if obj.schaden or obj.schadensart or obj.händigkeit or obj.wirkbereich or rel.schaden or rel.schadensart or rel.händigkeit or rel.wirkbereich %}<div class="info-row">
+                {% if obj.händigkeit or rel.händigkeit %}{{ rel.händigkeit|default:obj.get_händigkeit_display }}{% endif %}
+                {% if obj.schaden and obj.schaden is not 0 %}{{ obj.schaden }}{% endif %}{% if rel.schaden %} (+{{ rel.schaden }}){% endif %}
+                {% if obj.schadensart or rel.schadensart %}{{ rel.schadensart|default:obj.get_schadensart_display|default_if_none:"Schaden" }}{% endif %}
+                {% if obj.wirkbereich or rel.wirkbereich %}Wirkbereich: {% endif %}{% if obj.wirkbereich %}{{ obj.wirkbereich }}{% endif %}{% if rel.wirkbereich %} (+{{ rel.wirkbereich }}){% endif %}
+            </div>{% endif %}
+        {% else %}
+            {% if obj.schaden or obj.schadensart or obj.händigkeit or obj.wirkbereich %}<div class="info-row">
+                {% if obj.händigkeit %}{{ obj.get_händigkeit_display }}{% endif %}
+                {% if obj.schaden and obj.schaden is not 0 %}{{ obj.schaden }}{% endif %}
+                {% if obj.schadensart %}{{ obj.get_schadensart_display|default_if_none:"Schaden" }}{% endif %}
+                {% if obj.wirkbereich %}Wirkbereich: {{ obj.wirkbereich }}{% endif %}
+            {% endif %}
+        {% endif %}
         {% endblock %}
         {% if not detail_count %}
         <div class="info-row info-row--price d-block">
             {% if rel.notizen %}Notizen: {{ rel.notizen }}{% endif %}
-            {% if num_used_slots %}<div class="text-muted" style="font-size: .7rem">*alle Angaben ohne Effekte von Upgrades</div>{% endif %}
         </div>
         {% endif %}
         <div class="info-row">
             {% if detail_count %}<span class="badge bg-primary rounded-pill">{{ detail_count }} x</span>
             {% else %}
-            <a class="btn btn-sm btn-outline-light" href="{{ detail_url }}">Details</a>
+            {% if detail_url %}<a class="btn btn-sm btn-outline-light" href="{{ detail_url }}">Details</a>{% endif %}
             {% endif %}
         </div>
         {% block below_info %}{% endblock %}

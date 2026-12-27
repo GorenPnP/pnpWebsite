@@ -284,6 +284,7 @@ class TagAdmin(admin.ModelAdmin):
 class UpgradeAdmin(admin.ModelAdmin):
     list_display = ('name', 'beschreibung', 'ab_stufe', 'price', 'field', 'tag', 'prerequisite')
     list_editable = ["prerequisite"]
+    search_fields = ["name", "beschreibung", "tag__name"]
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related("prerequisite")
