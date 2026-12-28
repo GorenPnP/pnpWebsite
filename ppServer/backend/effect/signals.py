@@ -115,17 +115,18 @@ def delete_releffects_when_deleting_source(sender, instance, **kwargs):
     if issubclass(sender, UpgradeSlot):
         source_filter = Q(effect__source_Upgrade=getattr(instance, "upgrade", None)) & Q(target_char=instance.relitem.char) & Q(is_active=(instance.relitem.location == "a"))
     else:
+        # use getattr(), because filters will be built for EVERY option on ANY one call. And a RelVorteil has no .location
         source_filter = {
-            RelVorteil: Q(effect__source_vorteil=getattr(instance, "teil", None)) & Q(target_char=instance.char),
-            RelNachteil: Q(effect__source_nachteil=getattr(instance, "teil", None)) & Q(target_char=instance.char),
-            RelTalent: Q(effect__source_talent=getattr(instance, "talent", None)) & Q(target_char=instance.char),
-            RelGfsAbility: Q(effect__source_gfsAbility=getattr(instance, "ability", None)) & Q(target_char=instance.char),
-            RelKlasse: Q(effect__source_klasse=getattr(instance, "klasse", None)) & Q(target_char=instance.char),
-            RelKlasseAbility: Q(effect__source_klasseAbility=getattr(instance, "ability", None)) & Q(target_char=instance.char),
-            RelBegleiter: Q(effect__source_shopBegleiter=getattr(instance, "item", None)) & Q(target_char=instance.char) & Q(is_active=(instance.location=="a")),
-            RelMagische_Ausrüstung: Q(effect__source_shopMagischeAusrüstung=getattr(instance, "item", None)) & Q(target_char=instance.char) & Q(is_active=(instance.location=="a")),
-            RelRüstung: Q(effect__source_shopRüstung=getattr(instance, "item", None)) & Q(target_char=instance.char) & Q(is_active=(instance.location=="a")),
-            RelEinbaute: Q(effect__source_shopEinbaute=getattr(instance, "item", None)) & Q(target_char=instance.char) & Q(is_active=(instance.location=="a")),
+            RelVorteil: Q(effect__source_vorteil=getattr(instance, "teil", None)) & Q(target_char=getattr(instance, "char", None)),
+            RelNachteil: Q(effect__source_nachteil=getattr(instance, "teil", None)) & Q(target_char=getattr(instance, "char", None)),
+            RelTalent: Q(effect__source_talent=getattr(instance, "talent", None)) & Q(target_char=getattr(instance, "char", None)),
+            RelGfsAbility: Q(effect__source_gfsAbility=getattr(instance, "ability", None)) & Q(target_char=getattr(instance, "char", None)),
+            RelKlasse: Q(effect__source_klasse=getattr(instance, "klasse", None)) & Q(target_char=getattr(instance, "char", None)),
+            RelKlasseAbility: Q(effect__source_klasseAbility=getattr(instance, "ability", None)) & Q(target_char=getattr(instance, "char", None)),
+            RelBegleiter: Q(effect__source_shopBegleiter=getattr(instance, "item", None)) & Q(target_char=getattr(instance, "char", None)) & Q(is_active=(getattr(instance, "location", None)=="a")),
+            RelMagische_Ausrüstung: Q(effect__source_shopMagischeAusrüstung=getattr(instance, "item", None)) & Q(target_char=getattr(instance, "char", None)) & Q(is_active=(getattr(instance, "location", None)=="a")),
+            RelRüstung: Q(effect__source_shopRüstung=getattr(instance, "item", None)) & Q(target_char=getattr(instance, "char", None)) & Q(is_active=(getattr(instance, "location", None)=="a")),
+            RelEinbaute: Q(effect__source_shopEinbaute=getattr(instance, "item", None)) & Q(target_char=getattr(instance, "char", None)) & Q(is_active=(getattr(instance, "location", None)=="a")),
         }[sender]
 
     # delete only one releffect per effect: On two, same Rüstung that are both (in)active, delete only one Effect on deleting 1 Rüstung. Leave the other for the other Rüstung.
