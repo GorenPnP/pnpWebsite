@@ -232,7 +232,7 @@ LOGOUT_REDIRECT_URL = '/'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
-DATA_UPLOAD_MAX_NUMBER_FIELDS = 2048 # higher than the count of fields
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 4096 # higher than the count of fields
 DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'   # use int as model-ids
 
 ###################################################
