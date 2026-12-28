@@ -1,11 +1,13 @@
 {% extends 'character/relitem_list_item/default.html' %}
+{% load character.display_upgraded %}
 
 {% block above_price %}
     <div class="info-row">
         {% if upgrade_details %}
-            {% if obj.händigkeit or rel.händigkeit %}{{ rel.händigkeit|default:obj.get_händigkeit_display }}{% endif %}
+            {% if obj.händigkeit or rel.händigkeit %}{{ rel|displayUpgraded:"händigkeit" }}{% endif %}
+            {% comment %}<!-- TODO use rel.schaden with displayUpgraded -->{% endcomment %}
             Schaden: siehe Munition {% if rel.schaden %}(+{{ rel.schaden }}){% endif %}
-            {% if obj.wirkbereich or rel.wirkbereich %}Wirkbereich: {% endif %}{% if obj.wirkbereich %}{{ obj.wirkbereich }}{% endif %}{% if rel.wirkbereich %} (+{{ rel.wirkbereich }}){% endif %}
+            {% if obj.wirkbereich or rel.wirkbereich %}Wirkbereich: {{ rel|displayUpgraded:"wirkbereich" }}{% endif %}
         {% else %}
             {% if obj.händigkeit %}{{ obj.get_händigkeit_display }}{% endif %}
             Schaden: siehe Munition

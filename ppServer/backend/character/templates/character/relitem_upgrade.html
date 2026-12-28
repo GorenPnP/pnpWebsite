@@ -1,5 +1,5 @@
 {% extends 'base/headed_main.html' %}
-{% load static crispy_forms_tags shop.update_querystring %}
+{% load static crispy_forms_tags shop.update_querystring character.display_upgraded %}
 
 {% block extra-head %}
 <link rel="stylesheet" href="{% static 'shop/css/list.css' %}">
@@ -154,8 +154,10 @@
             <tr><th>Attribut</th><th>Wert</th></tr>
         </thead>
         <tbody>
-            {% for field in table_fields %}
-            <tr><td>{{ field.name|title }}</td><td>{{ field.value|default:'-' }}</td></tr>
+            {% for field_name, field in table_fields.items %}
+            {% with rel|displayUpgraded:field_name as value %}
+            <tr><td>{{ field|title }}</td><td>{{ value|default:'-' }}</td></tr>
+            {% endwith %}
             {% endfor %}
         </tbody>
     </table>

@@ -1,9 +1,10 @@
 {% extends 'character/relitem_list_item/default.html' %}
+{% load character.display_upgraded %}
 
 {% block above_price %}
     {{ block.super }}
     <div class="info-row">
-        {{ obj.hp|default:0 }}{% if upgrade_details and rel.hp %} (+{{ rel.hp }}){% endif %} HP,
+        {% if upgrade_details %}{{ rel|displayUpgraded:"hp" }}{% else %}{{ obj.hp|default:0 }}{% endif %} HP,
         {{ obj.geschwindigkeit|default:0 }} Geschwindigkeit
     </div>
 {% endblock %}

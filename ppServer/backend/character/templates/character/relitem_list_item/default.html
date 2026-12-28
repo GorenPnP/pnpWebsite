@@ -1,4 +1,4 @@
-{% load static shop.get_detail_url %}
+{% load static shop.get_detail_url character.display_upgraded %}
 
 <div class="item-container">
     <!-- img -->
@@ -47,16 +47,17 @@
         </div>
         {% block above_price %}
         {% if upgrade_details %}
-            {% if obj.schaden or obj.schadensart or obj.händigkeit or obj.wirkbereich or rel.schaden or rel.schadensart or rel.händigkeit or rel.wirkbereich %}<div class="info-row">
-                {% if obj.händigkeit or rel.händigkeit %}{{ rel.händigkeit|default:obj.get_händigkeit_display }}{% endif %}
-                {% if obj.schaden and obj.schaden is not 0 %}{{ obj.schaden }}{% endif %}{% if rel.schaden %} (+{{ rel.schaden }}){% endif %}
-                {% if obj.schadensart or rel.schadensart %}{{ rel.schadensart|default:obj.get_schadensart_display|default_if_none:"Schaden" }}{% endif %}
-                {% if obj.wirkbereich or rel.wirkbereich %}Wirkbereich: {% endif %}{% if obj.wirkbereich %}{{ obj.wirkbereich }}{% endif %}{% if rel.wirkbereich %} (+{{ rel.wirkbereich }}){% endif %}
+            {% with rel|displayUpgraded:"schaden" as schaden %}
+            {% if schaden or obj.händigkeit or obj.wirkbereich or rel.händigkeit or rel.wirkbereich %}<div class="info-row">
+                {% if obj.händigkeit or rel.händigkeit %}{{ rel|displayUpgraded:"händigkeit" }}{% endif %}
+                {% if schaden %}{{ schaden }} {{ rel|displayUpgraded:"schadensart"|default:"Schaden" }}{% endif %}
+                {% if obj.wirkbereich or rel.wirkbereich %}Wirkbereich: {{ rel|displayUpgraded:"wirkbereich" }}{% endif %}
             </div>{% endif %}
+            {% endwith %}
         {% else %}
             {% if obj.schaden or obj.schadensart or obj.händigkeit or obj.wirkbereich %}<div class="info-row">
                 {% if obj.händigkeit %}{{ obj.get_händigkeit_display }}{% endif %}
-                {% if obj.schaden and obj.schaden is not 0 %}{{ obj.schaden }}{% endif %}
+                {% if obj.schaden and obj.schaden != "0" %}{{ obj.schaden }}{% endif %}
                 {% if obj.schadensart %}{{ obj.get_schadensart_display|default_if_none:"Schaden" }}{% endif %}
                 {% if obj.wirkbereich %}Wirkbereich: {{ obj.wirkbereich }}{% endif %}
             {% endif %}

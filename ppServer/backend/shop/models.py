@@ -186,8 +186,6 @@ class Upgrade(models.Model):
         ('wirkdauer', 'Wirkdauer'),
         ('händigkeit', 'Händigkeit'),
         ('feuerrate', 'Feuerrate'),
-        # ('manaverbrauch', 'Manaverbrauch'),
-        # ('manifestverlust', 'Manifestverlust'),
         ('hp', 'HP'),
         ('schutz', 'Schutz'),
         ('damage_speciality', 'Besonderheiten bei Schadensarten'),

@@ -84,7 +84,7 @@
 			{% for relitem in items.a %}
 			<li data-id="rel{{relitem.model_name}}-{{relitem.pk}}">
 				<!-- one rel of the item kind -->
-				{% include relitem.template with obj=relitem.item rel=relitem model_verbose_name=relitem.model_verbose_name detail_url=relitem.detail_url num_slots=relitem.num_slots num_used_slots=relitem.num_used_slots usable_relmunition=relmunition %}
+				{% include relitem.template with obj=relitem.item rel=relitem model_verbose_name=relitem.model_verbose_name upgrade_details=True detail_url=relitem.detail_url num_slots=relitem.num_slots num_used_slots=relitem.num_used_slots usable_relmunition=relmunition %}
 			</li>
 			{% endfor %}
 		</ul>
@@ -92,7 +92,7 @@
 			{% for relitem in items.i %}
 			<li data-id="rel{{relitem.model_name}}-{{relitem.pk}}">
 				<!-- one rel of the item kind -->
-				{% include relitem.template with obj=relitem.item rel=relitem model_verbose_name=relitem.model_verbose_name detail_url=relitem.detail_url num_slots=relitem.num_slots num_used_slots=relitem.num_used_slots usable_relmunition=relmunition %}
+				{% include relitem.template with obj=relitem.item rel=relitem model_verbose_name=relitem.model_verbose_name upgrade_details=True detail_url=relitem.detail_url num_slots=relitem.num_slots num_used_slots=relitem.num_used_slots usable_relmunition=relmunition %}
 			</li>
 			{% endfor %}
 		</ul>
@@ -100,7 +100,7 @@
 			{% for relitem in items.h %}
 			<li data-id="rel{{relitem.model_name}}-{{relitem.pk}}">
 				<!-- one rel of the item kind -->
-				{% include relitem.template with obj=relitem.item rel=relitem model_verbose_name=relitem.model_verbose_name detail_url=relitem.detail_url num_slots=relitem.num_slots num_used_slots=relitem.num_used_slots usable_relmunition=relmunition %}
+				{% include relitem.template with obj=relitem.item rel=relitem model_verbose_name=relitem.model_verbose_name upgrade_details=True detail_url=relitem.detail_url num_slots=relitem.num_slots num_used_slots=relitem.num_used_slots usable_relmunition=relmunition %}
 			</li>
 			{% endfor %}
 		</ul>

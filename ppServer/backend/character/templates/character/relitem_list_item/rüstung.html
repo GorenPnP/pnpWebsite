@@ -1,9 +1,15 @@
 {% extends 'character/relitem_list_item/default.html' %}
+{% load character.display_upgraded %}
 
 {% block above_price %}
     {{ block.super }}
     <div class="info-row">
-        {{ obj.schutz|default:0 }}{% if upgrade_details and rel.schutz %} (+{{ rel.schutz }}){% endif %} Schutz,
-        {{ obj.haltbarkeit|default:0 }}{% if upgrade_details and rel.haltbarkeit %} (+{{ rel.haltbarkeit }}){% endif %} Haltbarkeit
+        {% if upgrade_details %}
+            {{ rel|displayUpgraded:"schutz" }} Schutz,
+            {{ rel|displayUpgraded:"haltbarkeit" }} Haltbarkeit
+        {% else %}
+            {{ obj.schutz|default:0 }} Schutz,
+            {{ obj.haltbarkeit|default:0 }} Haltbarkeit
+        {% endif %}
     </div>
 {% endblock %}

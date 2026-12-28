@@ -2,10 +2,13 @@ from datetime import date
 
 from django.apps import apps
 from django.db import models
+from django.db.models import IntegerField, FloatField
 from django.forms import ValidationError
 from django.shortcuts import get_object_or_404
 
+from core.utils import CountSubquery, SumSubquery
 from shop.models import *
+from shop.views.list import shopmodel_upgrade_list
 
 from ..enums import item_location_enum
 
@@ -21,7 +24,67 @@ class RelShop(models.Model):
 
     location = models.CharField(default='a', choices=item_location_enum, null=False, blank=True)
 
-    class PreloadManager(models.Manager):
+
+    class UpgradeEffectsQuerySet(QuerySet):
+
+        # get changes caused by upgrades
+        upgrade_modifications = {
+            'schaden': {"type": "char", "mode": "append"},
+            'schadensart': {"type": "char", "mode": "replace"},
+            'dk': {"type": "int", "mode": "append"},
+            'schuss': {"type": "int", "mode": "append"},
+            'präzision': {"type": "int", "mode": "append"},
+            'reichweite': {"type": "float", "mode": "append"},
+            'wirkbereich': {"type": "char", "mode": "append"},
+            'wirkdauer': {"type": "char", "mode": "append"},
+            'händigkeit': {"type": "icon", "mode": "replace"},
+            'feuerrate': {"type": "char", "mode": "replace"},  
+            'hp': {"type": "char", "mode": "append"},
+            'schutz': {"type": "char", "mode": "append"},
+            'damage_speciality': {"type": "char", "mode": "append"},
+            'haltbarkeit': {"type": "int", "mode": "append"},
+            'physische_reaktion': {"type": "char", "mode": "append"},
+            'astrale_reaktion': {"type": "char", "mode": "append"},
+            'physischer_widerstand': {"type": "char", "mode": "append"},
+            'astraler_widerstand': {"type": "char", "mode": "append"},
+            'manaverbrauch': {"type": "int", "mode": "append"},
+        }
+
+        def annotate_upgrade_info(self):
+            ''' use with displayUpgraded template tag and fields in RelShop.UpgradeEffectsQuerySet.upgrade_modifications. Also annotates num_slots, num_used_slots '''
+
+            # no upgrades attachable, attach nothing
+            if not hasattr(self.model.item.field, "related_model") or self.model.item.field.related_model not in shopmodel_upgrade_list:
+                return self
+
+            UpgradeSlot = self.model.upgradeslot_set.rel.related_model
+            ShopModel = self.model.item.field.related_model
+
+            # subqueries for influenced_fields of applied upgrades
+            subqs = {}
+            upgradeslot_subquery = lambda field: UpgradeSlot.objects.filter(upgrade__influenced_field=field, relitem=OuterRef("pk"))
+            for field, mod in RelShop.UpgradeEffectsQuerySet.upgrade_modifications.items():
+                subqs[f"mod_{field}"] = Value(mod["mode"])
+                if mod["type"] == "int":
+                    subqs[field] = SumSubquery(upgradeslot_subquery(field).annotate(val=Cast(F("upgrade__field_value"), output_field=IntegerField())), "val")
+                
+                elif mod["type"] == "float":
+                    subqs[field] = SumSubquery(upgradeslot_subquery(field).annotate(val=Cast(F("upgrade__field_value"), output_field=FloatField())), "val")
+
+                else:
+                    subqs[field] = ConcatSubquery(upgradeslot_subquery(field).values("upgrade__field_value"), separator=" + ")
+        
+            subqs["manaverbrauch"] = SumSubquery(UpgradeSlot.objects.filter(relitem=OuterRef("pk")), "upgrade__manaverbrauch")
+            subqs[f"mod_manaverbrauch"] = Value(RelShop.UpgradeEffectsQuerySet.upgrade_modifications["manaverbrauch"]["mode"])
+
+            # annotate with effects and num of applied upgrades and slots to display
+            return self.annotate(
+                **subqs,
+                num_slots = Coalesce(SumSubquery(apps.get_model("shop", f"slot{ShopModel._meta.model_name}").objects.filter(Q(item=OuterRef("item__pk"))), "num"), 0),
+                num_used_slots = Coalesce(CountSubquery(UpgradeSlot.objects.filter(relitem=OuterRef("pk"))), 0),
+            )
+
+    class PreloadManager(models.Manager.from_queryset(UpgradeEffectsQuerySet)):
         def get_queryset(self) -> QuerySet:
             """ adds some fields """
 

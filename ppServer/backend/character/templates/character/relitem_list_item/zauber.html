@@ -1,11 +1,13 @@
 {% extends 'character/relitem_list_item/default.html' %}
+{% load character.display_upgraded %}
 
 {% block above_price %}
     <div class="info-row">
         {% if upgrade_details %}
-            {% if obj.schaden and obj.schaden != '0' and obj.schaden != '-' %}{{ obj.schaden }}{% endif %}{% if rel.schaden %} (+{{ rel.schaden }}){% endif %}
-            {% if rel.schaden or obj.schaden and obj.schaden != '0' and obj.schaden != '-' %}{{ rel.schadensart|default:obj.get_schadensart_display|default_if_none:"Schaden" }},{% endif %}
-            kostet {{ obj.manaverbrauch|default:0 }}{% if rel.manaverbrauch %} (+{{ rel.manaverbrauch }}){% endif %} Mana
+            {% with rel|displayUpgraded:"schaden" as schaden %}{% if schaden and schaden != "0" %}
+            {{ schaden }} {{ rel|displayUpgraded:"schadensart"|default:"Schaden" }},
+            {% endif %}{% endwith %}
+            kostet {{ rel|displayUpgraded:"manaverbrauch" }} Mana
         {% else %}
             {% if obj.schaden and obj.schaden != '0' and obj.schaden != '-' %}{{ obj.schaden }} {{ obj.get_schadensart_display|default_if_none:"Schaden" }}, {% endif %}
             kostet {{ obj.manaverbrauch|default:0 }} Mana
