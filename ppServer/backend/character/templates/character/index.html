@@ -2,10 +2,34 @@
 {% load static character.has_tag %}
 
 {% block extra-head %}
+<link rel="stylesheet" href="{% static 'character/css/relitem_list.css' %}">
 <style>
 	.char-name:where(:hover, :focus, :focus-within) {
 		--bs-text-opacity: .7;
 	}
+
+	.badge--tag {
+		padding: 0;
+		display: grid;
+		grid-template-columns: 1fr auto auto;
+		overflow: hidden;
+
+		.tag-text {
+			margin: var(--bs-badge-padding-y) var(--bs-badge-padding-x);
+			align-self: center;
+		}
+
+		& > * { border-radius: 0 !important; }
+		a, button { display: flex; justify-content: center; align-items: center; }
+	}
+
+	#sort {
+		padding-top: 1.025rem;
+  		padding-bottom: .025rem;
+		height: calc(2.25rem + calc(var(--bs-border-width) * 2));
+		min-height: unset;
+	}
+	label[for=sort] { transform: scale(.75) translateY(-1.0rem) translateX(.15rem) !important; }
 </style>
 {% endblock %}
 
@@ -18,7 +42,7 @@
 				<li class="nav-item">
 					<a class="nav-link {% if not request.GET.tag %}active{% endif %}" aria-current="page" href="{{ request.path }}">
 						alle
-						<span class="badge rounded-pill {% if not request.GET.tag %}bg-warning{% else %}bg-secondary{% endif %} text-dark">{{ num_all_chars }}</span>
+						<span class="badge rounded-pill {% if not request.GET.tag %}bg-warning{% else %}bg-secondary{% endif %} text-dark">{{ object_list|length }}</span>
 					</a>
 				</li>
 			</ul>
@@ -38,14 +62,23 @@
 						</a>
 					</li>
 					{% endfor %}
+					{% if "editTag" not in request.GET %}
+					<li><a class="btn btn-primary" href="{{ request.path }}?editTag">✎ Tags</a></li>
+					{% endif %}
 				</ul>
 
 				<ul class="navbar-nav mb-2 mb-lg-0 justify-content-end align-items-start" style="gap: 7px">
 					<li>
-						<form class="d-flex" method="post">
-							{% csrf_token %}
-							<input class="form-control me-2" type="text" name="name" required placeholder="Neuer Tag" aria-label="Neuer Tag">
-							<button class="btn btn-primary" type="submit">+</button>
+						<div class="badge badge--tag">
+							<input class="form-control" type="text" name="search" placeholder="Suche" aria-label="Suche">
+						</div>
+					</li>
+					<li>
+						<form method="get" class="form-floating">
+							<select class="form-select" type="text" name="o" id="sort" placeholder="Sortieren" aria-label="Sortieren">
+								{% for key, val in o.items %}<option value="{{ key }}" {% if key == request.GET.o %}selected{% endif %}>{{ val }}</option>{% endfor %}
+							</select>
+							<label for="sort">Sortieren</label>
 						</form>
 					</li>
 				</ul>
@@ -54,13 +87,14 @@
 	</nav>
 
 
-	{% if not request.GET.tag %}
+	{% if "editTag" in request.GET %}
 		<ul id="char-tags-editlist" class="list-unstyled my-2 d-flex gap-2">
 
 			{% for tag in tags %}
-			<li class="badge text-bg-primary">
-				<button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#editTagModal-{{ tag.id }}">{{ tag.name }}</button>
-				<a type="button" aria-label="delete" class="del-btn btn btn-sm btn-danger ms-2 m-auto" href="{% url 'character:delete_tag' tag.id %}">
+			<li class="badge badge--tag text-bg-light">
+				<span class="tag-text">{{ tag.name }}</span>
+				<button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#editTagModal-{{ tag.id }}" aria-label="edit">✎</button>
+				<a type="button" aria-label="delete" class="del-btn btn btn-sm btn-danger" href="{% url 'character:delete_tag' tag.id %}">
 					<svg style="width:1em; margin: auto; display: block;" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512">
 						<!--! Font Awesome Pro 6.4.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license (Commercial License) Copyright 2023 Fonticons, Inc. -->
 						<path fill="#ffffff" d="M135.2 17.7L128 32H32C14.3 32 0 46.3 0 64S14.3 96 32 96H416c17.7 0 32-14.3 32-32s-14.3-32-32-32H320l-7.2-14.3C307.4 6.8 296.3 0 284.2 0H163.8c-12.1 0-23.2 6.8-28.6 17.7zM416 128H32L53.2 467c1.6 25.3 22.6 45 47.9 45H346.9c25.3 0 46.3-19.7 47.9-45L416 128z"/>
@@ -68,6 +102,14 @@
 				</a>
 			</li>
 			{% endfor %}
+			<li>
+				<form class="badge badge--tag" method="post">
+					{% csrf_token %}
+					<input class="form-control me-2" type="text" name="name" required placeholder="Neuer Tag" aria-label="Neuer Tag">
+					<button class="btn btn-primary" type="submit">+</button>
+				</form>
+			</li>
+			<li><a class="btn btn-danger" href="{{ request.path }}">X Tags</a> </li>
 		</ul>
 
 		<!-- Modal -->
@@ -85,7 +127,7 @@
 						<form id="editTagModalForm-{{ tag.id }}" action="{% url 'character:edit_tag' tag.id %}" method="post">
 							{% csrf_token %}
 							
-							{% for c in charaktere %}
+							{% for c in object_list %}
 							<div class="form-check">
 								<input class="form-check-input" type="checkbox" id="tag-{{tag.id}}-char-{{ c.id }}" name="tag-{{tag.id}}-char-{{ c.id }}" {% if c|hasTag:tag %}checked{% endif %}>
 								<label class="form-check-label" for="tag-{{tag.id}}-char-{{ c.id }}">{{ c.name|default:'&#60;no name&#62;' }}{% if c.larp %} (LARP){% endif %}{% if perms.character.is_Spielleitung %} <small><i> von {{ c.eigentümer|default:"?" }}</i></small>{% endif %}</label>
@@ -106,32 +148,33 @@
 
 
 <ul class="list-group">
-	{% for c in charaktere %}
-	<li class="container list-group-item list-group-item-dark py-4 py-md-2">
-		<div class="row"  style="gap: 20px 7px">
+	{% for c in object_list %}
+	<li class="item-container">
+		<!-- img -->
+		<div class="icon-container">
+			<img class="icon" src="{% if c.image %}{{ c.image.url }}{% else %}{% static 'res/img/goren_logo.png' %}{% endif %}" loading="lazy">
+		</div>
 
-			<div class="col-12 col-md-2 d-flex justify-content-center align-items-start">
-				<img src="{% if c.image %}{{ c.image.url }}{% else %}{% static 'res/img/goren_logo.png' %}{% endif %}" style="width: 64px; aspect-ratio: 1; border-radius: 50%;" loading="lazy">
+		<!-- information  -->
+		<div class="information">
+			<div class="info-row">
+				<a class="titel" href="{% url 'character:show' c.id %}">
+					{{ c.name|default:"&#60;no name&#62;" }}
+					{% if c.larp %}(LARP){% endif %}
+					{% if perms.character.is_Spielleitung %}<small class="fw-light">von {{ c.eigentümer|default:"?" }}</small>{% endif %}
+				</a>
 			</div>
-			
-			<a href="{% url 'character:show' c.id %}" class="col-12 col-md char-name text-dark text-center text-md-start text-decoration-none">
-				<p><span class="h4 text-decoration-underline">{{ c.name|default:"&#60;no name&#62;" }}{% if c.larp %} (LARP){% endif %}</span> {% if perms.character.is_Spielleitung %}<small> von {{ c.eigentümer|default:"?" }}</small>{% endif %}</p>
-				<p>{{ c.persönlicheZiele|default:""|linebreaks }}</p>
-				
-				{% if c.tags.count %}
-				<ul class="list-unstyled d-flex gap-2">
-					{% for tag in c.tags.all %}
-					<li><small><i>#{{ tag.name }}</i></small></li>
-					{% endfor %}
-				</ul>
-				{% endif %}
-			</a>
-	
-			<div class="col-12 col-md-3 d-flex justify-content-center align-items-start">
+			<div class="info-row">
+				<span class="description">{{ c.persönlicheZiele|safe|linebreaks|truncatechars_html:150 }}</span>
+			</div>
+			<div class="info-row info-row--price d-block">
+				<small><i>{{ c.own_tags }}</i></small>
+			</div>
+			<div class="info-row">
 				{% if c.ep_stufe != c.ep_stufe_in_progress %}
-					<a class="btn btn-dark" href="{% url 'levelUp:index' c.id %}">Stufe {{ c.ep_stufe_in_progress }} verteilen</a>
+					<a class="btn btn-sm btn-light" href="{% url 'levelUp:index' c.id %}">Stufe {{ c.ep_stufe_in_progress }} verteilen</a>
 				{% else %}
-					<a class="btn btn-outline-dark d-flex align-items-center gap-1" href="{% url 'levelUp:index' c.id %}">
+					<a class="btn btn-sm btn-outline-light" href="{% url 'levelUp:index' c.id %}">
 						<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-pencil" viewBox="0 0 16 16">
 							<path d="M12.146.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1 0 .708l-10 10a.5.5 0 0 1-.168.11l-5 2a.5.5 0 0 1-.65-.65l2-5a.5.5 0 0 1 .11-.168l10-10zM11.207 2.5 13.5 4.793 14.793 3.5 12.5 1.207 11.207 2.5zm1.586 3L10.5 3.207 4 9.707V10h.5a.5.5 0 0 1 .5.5v.5h.5a.5.5 0 0 1 .5.5v.5h.293l6.5-6.5zm-9.761 5.175-.106.106-1.528 3.821 3.821-1.528.106-.106A.5.5 0 0 1 5 12.5V12h-.5a.5.5 0 0 1-.5-.5V11h-.5a.5.5 0 0 1-.468-.325z"/>
 						</svg>
@@ -140,7 +183,6 @@
 				{% endif %}
 			</div>
 		</div>
-
 	</li>
 	{% empty %}
 	<div>
@@ -148,6 +190,7 @@
 		<span>Du kannst neue Charaktere über das + oben auf dieser Seite oder <a href="{% url 'create:gfs' %}">hier anlegen</a>.</span>
 	</div>
 	{% endfor %}
+	<div class="filter--empty">Keine Charaktere gefunden. Versuche nach einem anderen Namen zu suchen.</div>
 </ul>
 
 {% if perms.character.is_Spielleitung %}
@@ -158,4 +201,22 @@
 	</footer>
 </div>
 {% endif %}
+
+<script>
+document.querySelector("#sort")?.addEventListener("change", function(e) {
+	this.closest("form").dispatchEvent(new SubmitEvent("submit"));
+});
+
+document.querySelector(".filter--empty").style.display = "none";
+document.querySelector("[name='search']")?.addEventListener("input", function(e) {
+	let empty = true;
+	document.querySelectorAll(".item-container").forEach(char => {
+		const visible = char.querySelector(".titel").innerHTML.toLowerCase().includes(this.value.toLowerCase());
+		if (visible) empty = false;
+		char.style.display = visible ? "grid" : "none";
+	});
+
+	document.querySelector(".filter--empty").style.display = empty ? "block" : "none";
+});
+</script>
 {% endblock %}

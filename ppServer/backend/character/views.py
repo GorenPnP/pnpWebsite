@@ -8,7 +8,7 @@ from django.contrib import messages
 from django.contrib.admin.models import ContentType, LogEntry, CHANGE
 from django.core.exceptions import FieldDoesNotExist
 from django.db import transaction
-from django.db.models import Q, ManyToManyField, ManyToManyRel, ManyToOneRel, OneToOneRel, Value, F, CharField, OuterRef, Case, When, Count, Window
+from django.db.models import Q, ManyToManyField, ManyToManyRel, ManyToOneRel, OneToOneRel, Value, F, CharField, OuterRef, Case, When, Count
 from django.db.models.functions import Concat, Coalesce
 from django.db.utils import IntegrityError
 from django.forms.models import BaseInlineFormSet, inlineformset_factory
@@ -19,7 +19,7 @@ from django.template import TemplateDoesNotExist, loader as TemplateLoader
 from django.urls import reverse
 from django.utils.html import format_html
 from django.views.decorators.http import require_GET, require_POST
-from django.views.generic import DetailView
+from django.views.generic import DetailView, ListView
 from django.views.generic.base import TemplateView
 from django.views.generic.edit import CreateView
 
@@ -48,32 +48,39 @@ from .utils import validate_RelModel
 
 locale.setlocale(locale.LC_NUMERIC, "de_DE.utf8")
 
-class CharacterListView(VerifiedAccountMixin, TemplateView):
+class CharacterListView(VerifiedAccountMixin, ListView):
     template_name = "character/index.html"
+    model = Charakter
 
-    def get_context_data(self, **kwargs: Any) -> Dict[str, Any]:
+    def get_queryset(self):
+        qs = super().get_queryset().prefetch_related("eigentümer__user", "tags").filter(in_erstellung=False).annotate(
+            own_tags = ConcatSubquery(CharTag.objects.filter(spieler=self.request.spieler, charakter__pk=OuterRef("pk")).annotate(v = Concat(Value("#"), "name")).values("v"), separator=" "),
+        )
 
-        char_qs = Charakter.objects.prefetch_related("eigentümer", "tags").filter(in_erstellung=False).order_by('name')
-        if not self.request.user.has_perm(CustomPermission.SPIELLEITUNG.value):
-            char_qs = char_qs.filter(eigentümer=self.request.spieler)
+        # filter
+        tag = CharTag.objects.filter(name=self.request.GET.get("tag", None), spieler=self.request.spieler).first()
+        if tag: qs = qs.filter(tags=tag)
 
-        return {
-            'charaktere': char_qs,
-            "num_all_chars": char_qs.count(),
-            "tags": CharTag.objects.filter(spieler=self.request.spieler).annotate(num=Count("charakter")).order_by("name"),
-            'topic': "Charaktere",
-            "plus": "+ Charakter",
-            "plus_url": reverse('create:gfs'),
-        }
+        if not self.request.user.has_perm(CustomPermission.SPIELLEITUNG.value): qs = qs.filter(eigentümer=self.request.spieler)
 
-    def get(self, request, *args, **kwargs):
-        tagname = self.request.GET["tag"] if "tag" in self.request.GET else None
-        context = self.get_context_data(**kwargs)
+        # return the qs
+        return qs
 
-        if tagname and CharTag.objects.filter(name=tagname, spieler=self.request.spieler).exists():
-            context["charaktere"] = context["charaktere"].filter(tags__name=tagname)
+    def get_ordering(self):
+        return (self.request.GET.get("o", "name"), "name")
 
-        return self.render_to_response(context)
+
+    def get_context_data(self, *args, **kwargs: Any) -> Dict[str, Any]:
+        return super().get_context_data(*args, **kwargs,
+            # filters
+            tags = CharTag.objects.filter(spieler=self.request.spieler).annotate(num=Count("charakter")).order_by("name"),
+            o = {"name": "Name", "-name": "Name (absteigend)", "ep_stufe": "Stufe", "-ep_stufe": "Stufe (absteigend)", "gfs__titel": "Gfs"},
+
+            # usual baseline
+            topic = "Charaktere",
+            plus = "+ Charakter",
+            plus_url = reverse('create:gfs'),
+        )
 
     def post(self, *args, **kwargs):
         create_tag_form = CreateTagForm({"name": self.request.POST.get("name"), "spieler": self.request.spieler})
