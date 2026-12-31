@@ -15,4 +15,7 @@ urlpatterns = [
 
     # dice
     path('random/', views.random, name='random'),
+
+    # global search ove whole db
+    path('global_search/', views.global_search, name="global_search")
 ]

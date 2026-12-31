@@ -1,15 +1,19 @@
-from core.decorators import spielleitung_only
-
+from django.apps import apps
+from django.db.models import Q, Value, F, Field
+from django.db.models.functions import Concat
+from django.db.models.fields import CharField
 from django.shortcuts import render
-from django.urls import reverse
+from django.views.decorators.http import require_GET
+from django.urls import NoReverseMatch, reverse
 
-from core.decorators import verified_account
+from core.decorators import spielleitung_only, verified_account
 from quiz.models import SpielerModule, RelQuiz, Subject
 from quiz.views import get_grade_score
 
-# TODO try-except around request.POST in this file
+from .forms import GlobalSearchForm, all_subclasses
 
 # dice roll
+@require_GET
 @verified_account
 def random(request):
     dice = [
@@ -26,6 +30,7 @@ def random(request):
 
 
 # quiz big brother
+@require_GET
 @verified_account
 @spielleitung_only("quiz:index")
 def quiz_BB(request):
@@ -112,3 +117,71 @@ def quiz_BB(request):
     }
 
     return render(request, "service/quiz_BB.html", context)
+
+
+@verified_account
+@spielleitung_only("base:index")
+def global_search(request):
+
+    form = None
+    initial = {
+        "exclude_models": ["log:log", "admin:logentry", "auth:permission", "contenttypes:contenttype", "logRequest:request", "sessions:session", "push_notifications:webpushdevice", "changelog:changelog", "httpChat:message", "cards:transaction"],
+        "field_types": ["CharField", "TextField"],
+    }
+    results = {}
+    
+    if request.method == "GET": form = GlobalSearchForm(initial=initial)
+    else:
+        form = GlobalSearchForm(request.POST, initial=initial)
+        form.full_clean()
+        if form.is_valid():
+            SEARCH_TERM = form.cleaned_data["search_term"]
+            FIELDS = tuple([f for f in all_subclasses(Field) if f.__name__ in form.cleaned_data["field_types"]])
+            EXCLUDE_MODELS = form.cleaned_data["exclude_models"]
+
+            # go over all models and print the result
+            for config_name, Model in [(config_name, Model) for config_name, info in apps.app_configs.items() for Model in apps.get_app_config(config_name).get_models() if info.models and f"{config_name}:{Model._meta.model_name}" not in EXCLUDE_MODELS]:
+                # get names of all fields fitting the description
+                fields = [
+                    field.name
+                    for field in Model._meta.get_fields()
+                    if (
+                        field.concrete
+                        and not field.many_to_many
+                        and not field.one_to_many
+                        and isinstance(field, FIELDS)
+                    )
+                ]
+                if not fields: continue
+
+                # get qs
+                filter = Q()
+                for field_name in fields: filter |= Q(**{f"{field_name}__contains": SEARCH_TERM})
+
+                result = None
+                try:
+                    admin_url = reverse(
+                        f"admin:{config_name}_{Model._meta.model_name}_change",  
+                        args=[1],
+                    ).split("1")
+
+                    result = Model.objects.filter(filter).annotate(
+                        admin_url = Concat(Value(admin_url[0]), F("pk"), Value(admin_url[1]), output_field=CharField()),
+                    )
+                except NoReverseMatch:
+                    result = Model.objects.filter(filter)
+
+                # get results
+                if result:
+                    results[f"{config_name}:{Model._meta.model_name}"] = (result, fields)
+
+
+    context = {
+        "topic": "Globale Suche",
+        "app_index": "Admin",
+        "app_index_url": reverse("admin:index"),
+
+        "form": form,
+        "results": results,
+    }
+    return render(request, "service/global_search.html", context)

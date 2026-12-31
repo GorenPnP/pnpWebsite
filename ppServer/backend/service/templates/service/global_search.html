@@ -1,0 +1,46 @@
+{% extends 'base/headed_main.html' %}
+{% load crispy_forms_tags levelUp.getattr service.highlight %}
+
+{% block extra-head %}
+<style>
+.choice-fields { max-height: 200px; overflow-y: auto; }
+</style>
+{% endblock %}
+
+{% block main %}
+{% crispy form %}
+
+
+<output class="accordion accordion-dark mt-5" id="accordion">
+    
+    {% for model, objs in results.items %}
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="head-{{ model }}">
+            <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#collapse-{{ model }}" aria-expanded="true" aria-controls="collapse-{{ model }}">
+                {{ model }}
+            </button>
+        </h2>
+        <div id="collapse-{{ model }}" class="accordion-collapse collapse show" aria-labelledby="head-{{ model }}" data-bs-parent="#accordion">
+            <div class="accordion-body">
+                <ul>{% for obj in objs.0 %}<li>
+                    {% if obj.admin_url %}<a class="search-result" href="{{ obj.admin_url }}" target="_blank">{{ obj }}</a>
+                   
+                    {% for field in objs.1 %}
+                        {% with obj|getattribute:field as value %}
+                        {% if form.search_term.value in value %}{{ field }}: {{ value|highlight:form.search_term.value }}{% endif %}
+                        {% endwith %}
+                    {% endfor %}
+                    {% else %}<span class="search-result"><b>{{ obj }}</b>
+                        {% for field in objs.1 %}{% with obj|getattribute:field as value %}
+                            {{ field }}: {{ value|highlight:form.search_term.value }}{% if not forloop.last %}, {% endif %}
+                        {% endwith %}{% endfor %}
+                        {% for k, v in obj.items %}{{ k }}: {{ v|highlight:form.search_term.value }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}
+                </li>{% endfor %}</ul>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <p>Keine Ergebnisse.</p>
+    {% endfor %}
+</output>
+{% endblock %}
