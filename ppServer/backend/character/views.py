@@ -71,7 +71,12 @@ class CharacterListView(VerifiedAccountMixin, ListView):
 
 
     def get_context_data(self, *args, **kwargs: Any) -> Dict[str, Any]:
+        unfiltered_chars = self.model.objects.filter(in_erstellung=False)
+        if not self.request.user.has_perm(CustomPermission.SPIELLEITUNG.value): unfiltered_chars = unfiltered_chars.filter(eigentümer=self.request.spieler)
+        
         return super().get_context_data(*args, **kwargs,
+            num_chars_unfiltered = unfiltered_chars.count(),
+
             # filters
             tags = CharTag.objects.filter(spieler=self.request.spieler).annotate(num=Count("charakter")).order_by("name"),
             o = {"name": "Name", "-name": "Name (absteigend)", "ep_stufe": "Stufe", "-ep_stufe": "Stufe (absteigend)", "gfs__titel": "Gfs"},

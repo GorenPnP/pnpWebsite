@@ -42,7 +42,7 @@
 				<li class="nav-item">
 					<a class="nav-link {% if not request.GET.tag %}active{% endif %}" aria-current="page" href="{{ request.path }}">
 						alle
-						<span class="badge rounded-pill {% if not request.GET.tag %}bg-warning{% else %}bg-secondary{% endif %} text-dark">{{ object_list|length }}</span>
+						<span class="badge rounded-pill {% if not request.GET.tag %}bg-warning{% else %}bg-secondary{% endif %} text-dark">{{ num_chars_unfiltered }}</span>
 					</a>
 				</li>
 			</ul>
@@ -169,6 +169,8 @@
 			</div>
 			<div class="info-row info-row--price d-block">
 				<small><i>{{ c.own_tags }}</i></small>
+				{% if "ep_stufe" in request.GET.o %}<div>{% if c.larp %}entspricht {% endif %}Stufe: {{ c.stufe }}</div>{% endif %}
+				{% if "gfs" in request.GET.o %}<div>Gfs: {{ c.gfs.titel }}</div>{% endif %}
 			</div>
 			<div class="info-row">
 				{% if c.ep_stufe != c.ep_stufe_in_progress %}
