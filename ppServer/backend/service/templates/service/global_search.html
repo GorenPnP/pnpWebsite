@@ -26,14 +26,17 @@
                     {% if obj.admin_url %}<a class="search-result" href="{{ obj.admin_url }}" target="_blank">{{ obj }}</a>
                    
                     {% for field in objs.1 %}
-                        {% with obj|getattribute:field as value %}
+                        {% with '_'|add:field as f %}
+                        {% with obj|getattribute:f as value %}
                         {% if form.search_term.value in value %}{{ field }}: {{ value|highlight:form.search_term.value }}{% endif %}
-                        {% endwith %}
+                        {% endwith %}{% endwith %}
                     {% endfor %}
                     {% else %}<span class="search-result"><b>{{ obj }}</b>
-                        {% for field in objs.1 %}{% with obj|getattribute:field as value %}
-                            {{ field }}: {{ value|highlight:form.search_term.value }}{% if not forloop.last %}, {% endif %}
-                        {% endwith %}{% endfor %}
+                        {% for field in objs.1 %}
+                            {% with '_'|add:field as f %}{% with obj|getattribute:f as value %}
+                                {{ field }}: {{ value|highlight:form.search_term.value }}{% if not forloop.last %}, {% endif %}
+                            {% endwith %}{% endwith %}
+                        {% endfor %}
                         {% for k, v in obj.items %}{{ k }}: {{ v|highlight:form.search_term.value }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}
                 </li>{% endfor %}</ul>
             </div>
